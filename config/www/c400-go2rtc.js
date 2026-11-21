@@ -525,10 +525,14 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
-    if (!this._initialized) {
-      this._renderSkeleton();
-      this._loadFloorplanSvg();
-      this._initialized = true;
+    try {
+      if (!this._initialized) {
+        this._renderSkeleton();
+        this._loadFloorplanSvg();
+        this._initialized = true;
+      }
+    } catch (e) {
+      console.error("[iot-floorplan-topology-card] setConfig error:", e);
     }
   }
 
@@ -640,8 +644,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=28", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=28", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=29", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=29", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -2643,7 +2647,10 @@ if (!customElements.get("iot-floorplan-topology-card")) {
   const ExistingClass = customElements.get("iot-floorplan-topology-card");
   Object.getOwnPropertyNames(IotFloorplanTopologyCard.prototype).forEach((name) => {
     if (name !== "constructor") {
-      ExistingClass.prototype[name] = IotFloorplanTopologyCard.prototype[name];
+      const desc = Object.getOwnPropertyDescriptor(IotFloorplanTopologyCard.prototype, name);
+      if (desc) {
+        Object.defineProperty(ExistingClass.prototype, name, desc);
+      }
     }
   });
 }
