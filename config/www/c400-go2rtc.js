@@ -644,8 +644,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=29", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=29", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=30", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=30", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
