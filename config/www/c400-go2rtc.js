@@ -644,8 +644,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=30", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=30", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=31", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=31", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -808,18 +808,32 @@ class IotFloorplanTopologyCard extends HTMLElement {
       if (el) el.textContent = text;
     };
 
-    // 1. Bedside lamp (light.yeelink_bslamp2_2a87_light)
+    // 1. Bedside lamp (light.yeelink_bslamp2_2a87_light) — 含 available: false 離線灰階偵測
     const lampState = this._getState("light.yeelink_bslamp2_2a87_light", "off");
-    setElClass(
-      "light.yeelink_bslamp2_2a87_light",
-      lampState === "on" ? "light-icon-on" : "light-icon-off",
-      ["light-icon-"]
-    );
-    setElClass(
-      "area.bedroom_northwest",
-      lampState === "on" ? "room-light-on" : "room-light-off",
-      ["room-light-"]
-    );
+    const lampAvail = this._getAttr("button.yeelink_bslamp2_2a87_info", "available", true);
+    const lampErr = String(this._getAttr("button.yeelink_bslamp2_2a87_info", "miot_error", "") || "").toLowerCase();
+    const lampOffline =
+      ["unavailable", "unknown"].includes(lampState) ||
+      lampAvail === false ||
+      lampErr.includes("unable to discover") ||
+      lampErr.includes("no response") ||
+      lampErr.includes("offline");
+
+    if (lampOffline) {
+      setElClass("light.yeelink_bslamp2_2a87_light", "entity-unavailable", ["light-icon-"]);
+      setElClass("area.bedroom_northwest", "room-light-off", ["room-light-"]);
+    } else {
+      setElClass(
+        "light.yeelink_bslamp2_2a87_light",
+        lampState === "on" ? "light-icon-on" : "light-icon-off",
+        ["light-icon-", "entity-unavailable"]
+      );
+      setElClass(
+        "area.bedroom_northwest",
+        lampState === "on" ? "room-light-on" : "room-light-off",
+        ["room-light-"]
+      );
+    }
 
     // 2. Temperature & Humidity
     const tempStr = this._getState("sensor.miaomiaoce_o2_f576_temperature", "NaN");
@@ -951,11 +965,24 @@ class IotFloorplanTopologyCard extends HTMLElement {
     );
 
     const lampState = this._getState("light.yeelink_bslamp2_2a87_light", "off");
-    setBadge(
-      "badge-lamp",
-      lampState === "on" ? "🟡 已開啟 (點擊調光)" : "⚪ 已關閉 (區網直連)",
-      lampState === "on" ? "pill-amber" : "pill-emerald"
-    );
+    const lampAvail = this._getAttr("button.yeelink_bslamp2_2a87_info", "available", true);
+    const lampErr = String(this._getAttr("button.yeelink_bslamp2_2a87_info", "miot_error", "") || "").toLowerCase();
+    const lampOffline =
+      ["unavailable", "unknown"].includes(lampState) ||
+      lampAvail === false ||
+      lampErr.includes("unable to discover") ||
+      lampErr.includes("no response") ||
+      lampErr.includes("offline");
+
+    if (lampOffline) {
+      setBadge("badge-lamp", "🔴 離線 (無回應)", "pill-muted");
+    } else {
+      setBadge(
+        "badge-lamp",
+        lampState === "on" ? "🟡 已開啟 (點擊調光)" : "⚪ 已關閉 (區網直連)",
+        lampState === "on" ? "pill-amber" : "pill-emerald"
+      );
+    }
 
     const m7State = this._getState("media_player.monitor_samsung_m7_32_ls32am700ucxzw", "off");
     setBadge(
@@ -2340,6 +2367,69 @@ class IotFloorplanTopologyCard extends HTMLElement {
           border-color: #38bdf8;
           color: #fff;
         }
+
+        /* 2.5D 傾斜模型視角 & 日夜氛圍光影 */
+        .fp-controls {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .fp-toggle-btn {
+          background: rgba(15, 23, 42, 0.85);
+          color: #cbd5e1;
+          border: 1px solid rgba(148, 163, 184, 0.28);
+          border-radius: 999px;
+          padding: 5px 11px;
+          font-size: 11.5px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.25s ease;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .fp-toggle-btn:hover {
+          border-color: #38bdf8;
+          color: #fff;
+        }
+        .fp-toggle-btn.active {
+          background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(59, 130, 246, 0.32));
+          border-color: #38bdf8;
+          color: #e0f2fe;
+          box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+        }
+        .fp-toggle-btn.day-active {
+          background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(251, 191, 36, 0.28));
+          border-color: #fbbf24;
+          color: #fef3c7;
+          box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+        }
+        #fp-svg-container {
+          perspective: 1400px;
+          perspective-origin: 50% 44%;
+          overflow: hidden;
+          border-radius: 14px;
+          transition: background 0.5s ease, box-shadow 0.5s ease;
+        }
+        #fp-svg-container svg {
+          transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), filter 0.45s ease;
+          transform-origin: 50% 48%;
+        }
+        #fp-svg-container.fp-iso-mode svg {
+          transform: rotateX(46deg) rotateZ(-22deg) scale(0.84);
+          filter: drop-shadow(-18px 28px 26px rgba(0, 0, 0, 0.72));
+        }
+        #fp-svg-container.fp-day-mode {
+          background: radial-gradient(circle at 28% 18%, rgba(254, 243, 199, 0.16), rgba(56, 189, 248, 0.06) 55%, transparent 80%);
+        }
+        #fp-svg-container.fp-day-mode svg {
+          filter: brightness(1.22) contrast(1.06) saturate(1.12);
+        }
+        #fp-svg-container.fp-iso-mode.fp-day-mode svg {
+          transform: rotateX(46deg) rotateZ(-22deg) scale(0.84);
+          filter: brightness(1.22) contrast(1.06) saturate(1.12) drop-shadow(-16px 26px 24px rgba(15, 23, 42, 0.55));
+        }
       </style>
       <style id="fp-dynamic-css"></style>
 
@@ -2370,7 +2460,11 @@ class IotFloorplanTopologyCard extends HTMLElement {
               <h2>🗺️ 全屋互動式空間平面圖 (Interactive Floorplan)</h2>
               <p>點擊房內燈具、攝影機、電視、螢幕、音箱、路由器、掃地機或任一房間即可開啟控制面板</p>
             </div>
-            <span class="badge-tag">即時狀態連動</span>
+            <div class="fp-controls">
+              <button id="fp-btn-iso" class="fp-toggle-btn" title="切換 2.5D 傾斜微縮模型 / 2D 俯視">🧊 2.5D 傾斜視角</button>
+              <button id="fp-btn-theme" class="fp-toggle-btn" title="切換夜間霓虹 / 白晝採光氛圍">🌙 夜間霓虹</button>
+              <span class="badge-tag">即時狀態連動</span>
+            </div>
           </div>
           <div id="fp-svg-container">
             <div style="padding:60px;color:#64748b;font-size:13px;">載入平面圖中...</div>
@@ -2636,6 +2730,44 @@ class IotFloorplanTopologyCard extends HTMLElement {
     if (modalCard) {
       modalCard.addEventListener("click", (ev) => ev.stopPropagation());
     }
+
+    // 2.5D 傾斜模型視角 & 日夜氛圍光影切換（記憶至 localStorage）
+    const fpStage = this.shadowRoot.getElementById("fp-svg-container");
+    const isoBtn = this.shadowRoot.getElementById("fp-btn-iso");
+    const themeBtn = this.shadowRoot.getElementById("fp-btn-theme");
+
+    const applyFpVisualModes = () => {
+      const isIso = localStorage.getItem("ha_fp_iso_mode") === "1";
+      const isDay = localStorage.getItem("ha_fp_day_mode") === "1";
+      if (fpStage) {
+        fpStage.classList.toggle("fp-iso-mode", isIso);
+        fpStage.classList.toggle("fp-day-mode", isDay);
+      }
+      if (isoBtn) {
+        isoBtn.classList.toggle("active", isIso);
+        isoBtn.textContent = isIso ? "🧊 2.5D 微縮中" : "🗺️ 2D 俯視中";
+      }
+      if (themeBtn) {
+        themeBtn.classList.toggle("day-active", isDay);
+        themeBtn.textContent = isDay ? "☀️ 白晝採光" : "🌙 夜間霓虹";
+      }
+    };
+
+    if (isoBtn) {
+      isoBtn.addEventListener("click", () => {
+        const next = localStorage.getItem("ha_fp_iso_mode") === "1" ? "0" : "1";
+        localStorage.setItem("ha_fp_iso_mode", next);
+        applyFpVisualModes();
+      });
+    }
+    if (themeBtn) {
+      themeBtn.addEventListener("click", () => {
+        const next = localStorage.getItem("ha_fp_day_mode") === "1" ? "0" : "1";
+        localStorage.setItem("ha_fp_day_mode", next);
+        applyFpVisualModes();
+      });
+    }
+    applyFpVisualModes();
   }
 }
 
