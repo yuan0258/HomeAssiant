@@ -690,8 +690,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=43", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=43", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=44", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=44", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -1494,6 +1494,98 @@ class IotFloorplanTopologyCard extends HTMLElement {
               <span>🛡️ 安規認證 / 電源</span>
               <small class="mono">NCC: CCAH24LP1190T2 • 12V ⎓ 1.5A</small>
             </div>
+          </div>
+        </div>
+      `;
+    } else if (devKey === "tplink_router") {
+      const tp24On = this._getState("switch.tp_link_router_wifi_2_4g", "on") === "on";
+      const tp5gOn = this._getState("switch.tp_link_router_wifi_5g", "on") === "on";
+      const tpGuest24On = this._getState("switch.tp_link_router_guest_wifi_2_4g", "off") === "on";
+      const tpGuest5gOn = this._getState("switch.tp_link_router_guest_wifi_5g", "off") === "on";
+
+      const KNOWN_TP_IP_MAP = {
+        "192.168.0.111": { icon: "🤖", label: "米家掃拖機器人 1代", room: "儲藏室", target: "roborock_vacuum", cls: "active-amber" },
+      };
+
+      const allStates = (this._hass && this._hass.states) ? Object.values(this._hass.states) : [];
+      const tpOnlineClients = allStates
+        .filter((s) =>
+          s.entity_id.startsWith("device_tracker.") &&
+          !s.entity_id.startsWith("device_tracker.miwifi_") &&
+          s.state === "home" &&
+          s.attributes?.source_type === "router" &&
+          String(s.attributes?.ip || "").startsWith("192.168.0.")
+        )
+        .sort((a, b) => {
+          const ipA = String(a.attributes?.ip || "0.0.0.0").split(".").map((n) => parseInt(n, 10) || 0);
+          const ipB = String(b.attributes?.ip || "0.0.0.0").split(".").map((n) => parseInt(n, 10) || 0);
+          for (let i = 0; i < 4; i++) {
+            if (ipA[i] !== ipB[i]) return ipA[i] - ipB[i];
+          }
+          return 0;
+        });
+
+      const tpClientCardsHtml = tpOnlineClients.length > 0
+        ? tpOnlineClients
+            .map((s) => {
+              const ip = s.attributes?.ip || "--";
+              const rawName = s.attributes?.host_name || s.attributes?.friendly_name || s.entity_id.replace("device_tracker.", "");
+              const band = s.attributes?.band || s.attributes?.connection || "Wi-Fi";
+              const known = KNOWN_TP_IP_MAP[ip];
+              if (known) {
+                return `
+                  <div class="ctrl-btn ${known.cls}" data-action="open-dev" data-target="${known.target}">
+                    <span>${known.icon} ${known.label}</span>
+                    <small class="mono">${ip} • ${known.room} • ${band}</small>
+                  </div>
+                `;
+              }
+              const lower = String(rawName).toLowerCase();
+              const icon = lower.includes("iphone") ? "📱"
+                : lower.includes("ipad") ? "📲"
+                : lower.includes("rockrobo") ? "🤖"
+                : lower.includes("samsung") ? "📺"
+                : lower.includes("laptop") || lower.includes("desktop") || lower.includes("mac") ? "💻"
+                : "📶";
+              return `
+                <div class="ctrl-btn" data-action="more-info" data-entity="${s.entity_id}">
+                  <span>${icon} ${rawName}</span>
+                  <small class="mono">${ip} • ${band}</small>
+                </div>
+              `;
+            })
+            .join("")
+        : `<div style="padding:10px 12px;color:#94a3b8;font-size:12.5px;">目前無偵測到在線裝置</div>`;
+
+      controlsHtml = `
+        <div class="modal-section">
+          <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span>🎛️ TP-Link_609C 快捷控制面板</span>
+            <a class="mini-pill-btn" href="https://192.168.1.101:443" target="_blank" style="text-decoration:none;border-color:rgba(192,132,252,0.5);color:#c084fc;">🌐 開啟路由器管理後台 (192.168.1.101) ↗</a>
+          </div>
+          <div class="control-grid">
+            <button class="ctrl-btn ${tp24On ? "active-blue" : ""}" data-action="toggle-switch" data-entity="switch.tp_link_router_wifi_2_4g">
+              <span>📡 主 Wi-Fi 2.4G：${tp24On ? "開啟" : "關閉"}</span>
+              <small>掃地機等 2.4G 設備頻段</small>
+            </button>
+            <button class="ctrl-btn ${tp5gOn ? "active-emerald" : ""}" data-action="toggle-switch" data-entity="switch.tp_link_router_wifi_5g">
+              <span>⚡ 主 Wi-Fi 5G：${tp5gOn ? "開啟" : "關閉"}</span>
+              <small>主臥高速 5G 頻段</small>
+            </button>
+            <button class="ctrl-btn ${tpGuest24On ? "active-amber" : ""}" data-action="toggle-switch" data-entity="switch.tp_link_router_guest_wifi_2_4g">
+              <span>${tpGuest24On ? "📶 訪客 2.4G：已開啟" : "🔒 訪客 2.4G：已關閉"}</span>
+              <small>點擊一鍵開關訪客網路</small>
+            </button>
+            <button class="ctrl-btn ${tpGuest5gOn ? "active-amber" : ""}" data-action="toggle-switch" data-entity="switch.tp_link_router_guest_wifi_5g">
+              <span>${tpGuest5gOn ? "📶 訪客 5G：已開啟" : "🔒 訪客 5G：已關閉"}</span>
+              <small>點擊一鍵開關訪客網路</small>
+            </button>
+          </div>
+        </div>
+        <div class="modal-section">
+          <div class="section-title">📡 TP-Link_609C (192.168.0.1) 即時在線設備一覽 (目前 ${tpOnlineClients.length} 台在線)</div>
+          <div class="control-grid">
+            ${tpClientCardsHtml}
           </div>
         </div>
       `;
