@@ -690,8 +690,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=41", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=41", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=42", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=42", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -1404,6 +1404,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
         "192.168.31.97":  { icon: "🖥️", label: "Samsung M7 螢幕", room: "書房", target: "samsung_m7", cls: "active-blue" },
         "192.168.31.102": { icon: "🍼", label: "Lollipop 嬰兒攝影機", room: "書房 (樺)", target: "lollipop_camera", cls: "active-emerald" },
         "192.168.31.129": { icon: "🔊", label: "小愛音箱 mini", room: "書房", target: "xiaoai_mini", cls: "active-amber" },
+        "192.168.31.164": { icon: "📱", label: "元 iPhone", room: "行動裝置", target: "iphone_tailscale", cls: "active-emerald" },
       };
 
       const allStates = (this._hass && this._hass.states) ? Object.values(this._hass.states) : [];
