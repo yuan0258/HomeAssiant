@@ -668,8 +668,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=36", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=36", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=37", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=37", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -968,7 +968,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
     };
 
     const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
-    setBadge("badge-xiaomi-router", `Hop 1: 192.168.31.1 • 連線 ${devCount} 台`, "pill-blue");
+    setBadge("badge-xiaomi-router", `31.1 • ${devCount}台`, "pill-blue");
 
     // iPhone & iPad BLE Presence & Estimated Distance (元 & 樺 & 元平板)
     const bleTrack = this._getState("device_tracker.private_ble_device_ccbbe6", "not_home");
@@ -2536,7 +2536,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
           <div class="panel-header">
             <div>
               <h2>🏠 全屋網路架構與 IoT 設備拓撲圖</h2>
-              <p>中華電信數據機 (192.168.1.1) ➔ 小米 WiFi 7 路由器 (192.168.31.1)</p>
+              <p>中華電信數據機 (192.168.1.1) ➔ 小米 BE3600 (31.1) ＆ TP-Link_609C (0.1)</p>
             </div>
             <span class="badge-tag">Double NAT + Tailscale 穿透</span>
           </div>
@@ -2584,19 +2584,33 @@ class IotFloorplanTopologyCard extends HTMLElement {
             </div>
 
             <div class="topo-connector">
-              <span>↓ 實體網路線 (WAN 口接入)</span>
+              <span>↙ 實體線 WAN (孝親房主網段)</span>
+              <span style="color:#c084fc">↘ 實體線 WAN (主臥室次網段)</span>
             </div>
 
-            <!-- Tier 3: Xiaomi WiFi 7 Router -->
-            <div class="topo-node node-blue" data-device="xiaomi_router">
-              <div class="topo-node-left">
-                <span class="topo-icon">🛜</span>
-                <div>
-                  <div class="topo-title">第二層：Xiaomi 路由器 BE3600 (RN06 / 孝親房)</div>
-                  <div class="topo-sub">主網段：<span class="mono">192.168.31.1 / 24</span> • MAC: <span class="mono">44:F7:70:70:27:24</span> • SN: <span class="mono">60388/K4Y100066</span></div>
+            <!-- Tier 3: Dual Second-Layer Routers (Xiaomi BE3600 + TP-Link_609C) -->
+            <div class="topo-row-2col">
+              <div class="topo-node node-blue" data-device="xiaomi_router">
+                <div class="topo-node-left">
+                  <span class="topo-icon">🛜</span>
+                  <div>
+                    <div class="topo-title">第二層 A：Xiaomi BE3600 (孝親房)</div>
+                    <div class="topo-sub">主網段：<span class="mono">192.168.31.1 / 24</span> • Wi-Fi 7</div>
+                  </div>
                 </div>
+                <span id="badge-xiaomi-router" class="status-pill pill-blue mono">31.1</span>
               </div>
-              <span id="badge-xiaomi-router" class="status-pill pill-blue mono">Hop 1: 192.168.31.1</span>
+
+              <div class="topo-node node-purple" data-device="tplink_router">
+                <div class="topo-node-left">
+                  <span class="topo-icon">📡</span>
+                  <div>
+                    <div class="topo-title">第二層 B：TP-Link_609C (主臥室)</div>
+                    <div class="topo-sub">次網段：<span class="mono">192.168.0.1 / 24</span> • 主臥覆蓋</div>
+                  </div>
+                </div>
+                <span class="status-pill pill-blue mono">0.1</span>
+              </div>
             </div>
 
             <div class="topo-connector">
@@ -2720,29 +2734,16 @@ class IotFloorplanTopologyCard extends HTMLElement {
               </div>
             </div>
 
-            <!-- Second Wi-Fi Subnet: TP-Link_609C (Master Bedroom) + Vacuum -->
-            <div class="topo-row-2col">
-              <div class="topo-node node-purple" data-device="tplink_router">
-                <div class="topo-node-left">
-                  <span class="topo-icon">📡</span>
-                  <div>
-                    <div class="topo-title">第二台 Wi-Fi：TP-Link_609C (主臥室)</div>
-                    <div class="topo-sub">網段 <span class="mono">192.168.0.1 / 24</span> • 主臥無線覆蓋</div>
-                  </div>
+            <!-- Second Subnet Device: Vacuum (connected to Tier 3B TP-Link_609C) -->
+            <div class="topo-node node-dashed" data-device="roborock_vacuum">
+              <div class="topo-node-left">
+                <span class="topo-icon">🤖</span>
+                <div>
+                  <div class="topo-title">次網段設備：米家掃地機器人 1代 (儲藏室)</div>
+                  <div class="topo-sub">連線於第二層 B <span class="mono">TP-Link_609C (192.168.0.111)</span> • 透過小米雲端與樹莓派同步</div>
                 </div>
-                <span class="status-pill pill-blue">主臥次網段</span>
               </div>
-
-              <div class="topo-node node-dashed" data-device="roborock_vacuum">
-                <div class="topo-node-left">
-                  <span class="topo-icon">🤖</span>
-                  <div>
-                    <div class="topo-title">米家掃地機器人 1代 (儲藏室)</div>
-                    <div class="topo-sub">連於 <span class="mono">TP-Link_609C (192.168.0.111)</span> • 小米雲端同步</div>
-                  </div>
-                </div>
-                <span id="badge-vacuum" class="status-pill pill-blue">雲端橋接</span>
-              </div>
+              <span id="badge-vacuum" class="status-pill pill-blue">雲端橋接</span>
             </div>
           </div>
         </div>
