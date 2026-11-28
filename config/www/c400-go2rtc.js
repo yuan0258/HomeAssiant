@@ -651,8 +651,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=33", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=33", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=34", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=34", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -952,7 +952,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
     const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
     setBadge("badge-xiaomi-router", `Hop 1: 192.168.31.1 • 連線 ${devCount} 台`, "pill-blue");
 
-    // iPhone BLE Presence & Estimated Distance (我 & 樺)
+    // iPhone BLE Presence & Estimated Distance (元 & 樺)
     const bleTrack = this._getState("device_tracker.private_ble_device_ccbbe6", "not_home");
     const bleDistRaw = parseFloat(this._getState("sensor.private_ble_device_ccbbe6_estimated_distance", "NaN"));
     const bleHome = bleTrack === "home";
@@ -965,7 +965,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
     const anyHome = bleHome || huaHome;
     const topoBleSummary = [
-      bleHome ? `我 ${distText}` : "我 離家",
+      bleHome ? `元 ${distText}` : "元 離家",
       huaHome ? `樺 ${huaDistText}` : "樺 離家",
     ].join(" • ");
     setBadge(
@@ -976,7 +976,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
     const fpBle = this.shadowRoot.getElementById("fp-ble-badge");
     if (fpBle) {
-      fpBle.textContent = `📱 ${bleHome ? `我 ${distText}` : "我 離家"} | ${huaHome ? `樺 ${huaDistText}` : "樺 離家"}`;
+      fpBle.textContent = `📱 ${bleHome ? `元 ${distText}` : "元 離家"} | ${huaHome ? `樺 ${huaDistText}` : "樺 離家"}`;
       fpBle.style.borderColor = anyHome ? "rgba(52, 211, 153, 0.55)" : "rgba(148, 163, 184, 0.3)";
       fpBle.style.color = anyHome ? "#6ee7b7" : "#94a3b8";
     }
