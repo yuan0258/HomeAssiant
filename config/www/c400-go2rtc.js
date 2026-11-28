@@ -173,6 +173,8 @@ const DEVICE_CATALOG = {
       "sensor.private_ble_device_ccbbe6_estimated_distance",
       "device_tracker.private_ble_device_2d1e76",
       "sensor.private_ble_device_2d1e76_estimated_distance",
+      "device_tracker.private_ble_device_342c35",
+      "sensor.private_ble_device_342c35_estimated_distance",
       "device_tracker.iphone",
       "person.wo_de_zhu_bei_jia"
     ]
@@ -651,8 +653,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=34", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=34", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=35", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=35", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -952,7 +954,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
     const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
     setBadge("badge-xiaomi-router", `Hop 1: 192.168.31.1 • 連線 ${devCount} 台`, "pill-blue");
 
-    // iPhone BLE Presence & Estimated Distance (元 & 樺)
+    // iPhone & iPad BLE Presence & Estimated Distance (元 & 樺 & 元平板)
     const bleTrack = this._getState("device_tracker.private_ble_device_ccbbe6", "not_home");
     const bleDistRaw = parseFloat(this._getState("sensor.private_ble_device_ccbbe6_estimated_distance", "NaN"));
     const bleHome = bleTrack === "home";
@@ -963,10 +965,16 @@ class IotFloorplanTopologyCard extends HTMLElement {
     const huaHome = huaTrack === "home";
     const huaDistText = !isNaN(huaDistRaw) ? `${huaDistRaw.toFixed(1)}m` : "--";
 
-    const anyHome = bleHome || huaHome;
+    const ipadTrack = this._getState("device_tracker.private_ble_device_342c35", "not_home");
+    const ipadDistRaw = parseFloat(this._getState("sensor.private_ble_device_342c35_estimated_distance", "NaN"));
+    const ipadHome = ipadTrack === "home";
+    const ipadDistText = !isNaN(ipadDistRaw) ? `${ipadDistRaw.toFixed(1)}m` : "--";
+
+    const anyHome = bleHome || huaHome || ipadHome;
     const topoBleSummary = [
       bleHome ? `元 ${distText}` : "元 離家",
       huaHome ? `樺 ${huaDistText}` : "樺 離家",
+      ipadHome ? `平板 ${ipadDistText}` : "平板 離家",
     ].join(" • ");
     setBadge(
       "badge-iphone-ble",
@@ -976,7 +984,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
     const fpBle = this.shadowRoot.getElementById("fp-ble-badge");
     if (fpBle) {
-      fpBle.textContent = `📱 ${bleHome ? `元 ${distText}` : "元 離家"} | ${huaHome ? `樺 ${huaDistText}` : "樺 離家"}`;
+      fpBle.textContent = `📱 ${bleHome ? `元 ${distText}` : "元 離家"} | ${huaHome ? `樺 ${huaDistText}` : "樺 離家"} | ${ipadHome ? `平板 ${ipadDistText}` : "平板 離家"}`;
       fpBle.style.borderColor = anyHome ? "rgba(52, 211, 153, 0.55)" : "rgba(148, 163, 184, 0.3)";
       fpBle.style.color = anyHome ? "#6ee7b7" : "#94a3b8";
     }
