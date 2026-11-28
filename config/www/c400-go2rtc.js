@@ -408,14 +408,22 @@ const DEVICE_CATALOG = {
     icon: "📡",
     name: "TP-Link_609C 路由器 (主臥室)",
     room: "主臥室 Master Bedroom",
-    ip: "192.168.0.1 / 24 (次網段 Wi-Fi)",
-    connType: "家中第二台 Wi-Fi 路由器",
+    ip: "LAN: 192.168.0.1 • WAN: 192.168.1.101",
+    connType: "家中第二台 Wi-Fi 路由器 (HTTPS 即時監控)",
     model: "TP-Link (SSID: TP-Link_609C)",
-    primaryEntity: "vacuum.rockrobo_v1_6536_robot_cleaner",
-    description: "擺放於主臥室的家中第二台 Wi-Fi 路由器，負責主臥室無線覆蓋，並提供儲藏室米家掃拖機器人 1 代 (192.168.0.111) 連線。",
+    primaryEntity: "sensor.tp_link_router_total_clients",
+    description: "擺放於主臥室的家中第二台 Wi-Fi 路由器，透過 HTTPS API 即時同步連線裝置數、CPU/RAM 負載與 Wi-Fi 開關，並提供儲藏室米家掃拖機器人 1 代連線。",
     entities: [
-      "vacuum.rockrobo_v1_6536_robot_cleaner",
-      "sensor.rockrobo_v1_6536_battery_level"
+      "sensor.tp_link_router_total_clients",
+      "sensor.tp_link_router_total_main_wifi_clients",
+      "sensor.tp_link_router_cpu_used",
+      "sensor.tp_link_router_memory_used",
+      "sensor.tp_link_router_wan_ipv4_address",
+      "sensor.tp_link_router_port_0_link_speed",
+      "switch.tp_link_router_wifi_2_4g",
+      "switch.tp_link_router_wifi_5g",
+      "switch.tp_link_router_guest_wifi_2_4g",
+      "button.tp_link_router_reboot"
     ]
   },
   // Architectural Rooms & Legend Modals
@@ -668,8 +676,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=37", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=37", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=38", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=38", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -883,9 +891,12 @@ class IotFloorplanTopologyCard extends HTMLElement {
       setElText("sensor.miaomiaoce_o2_f576_relative_humidity", "BLE");
     }
 
-    // 2b. Router & Pi4 live status on SVG
+    // 2b. Routers & Pi4 live status on SVG
     const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
     setElText("svg-router-status", `31.1 • ${devCount}台`);
+
+    const tpCount = this._getState("sensor.tp_link_router_total_clients", "--");
+    setElText("svg-tplink-status", `0.1 • ${tpCount}台`);
 
     const cpuTemp = this._getState("sensor.system_monitor_processor_temperature", "--");
     const cpuUse = this._getState("sensor.system_monitor_processor_use", "--");
@@ -969,6 +980,11 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
     const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
     setBadge("badge-xiaomi-router", `31.1 • ${devCount}台`, "pill-blue");
+
+    const tpCount = this._getState("sensor.tp_link_router_total_clients", "--");
+    const tpCpu = this._getState("sensor.tp_link_router_cpu_used", "--");
+    const tpCpuShort = tpCpu !== "--" ? `${Math.round(parseFloat(tpCpu) || 0)}%` : "--";
+    setBadge("badge-tplink-router", `0.1 • ${tpCount}台 • CPU ${tpCpuShort}`, "pill-blue");
 
     // iPhone & iPad BLE Presence & Estimated Distance (元 & 樺 & 元平板)
     const bleTrack = this._getState("device_tracker.private_ble_device_ccbbe6", "not_home");
@@ -2606,10 +2622,10 @@ class IotFloorplanTopologyCard extends HTMLElement {
                   <span class="topo-icon">📡</span>
                   <div>
                     <div class="topo-title">第二層 B：TP-Link_609C (主臥室)</div>
-                    <div class="topo-sub">次網段：<span class="mono">192.168.0.1 / 24</span> • 主臥覆蓋</div>
+                    <div class="topo-sub">次網段：<span class="mono">192.168.0.1</span> • WAN: <span class="mono">192.168.1.101</span></div>
                   </div>
                 </div>
-                <span class="status-pill pill-blue mono">0.1</span>
+                <span id="badge-tplink-router" class="status-pill pill-blue mono">0.1</span>
               </div>
             </div>
 
