@@ -690,8 +690,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=45", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=45", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=46", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=46", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -1420,19 +1420,27 @@ class IotFloorplanTopologyCard extends HTMLElement {
           return 0;
         });
 
+      const formatMiSignal = (sig) => {
+        const v = parseFloat(sig);
+        if (isNaN(v)) return "";
+        if (v >= 70) return ` • 🟢 ${Math.round(v)}%`;
+        if (v >= 45) return ` • 🟡 ${Math.round(v)}%`;
+        return ` • 🔴 ${Math.round(v)}%`;
+      };
+
       const clientCardsHtml = onlineClients.length > 0
         ? onlineClients
             .map((s) => {
               const ip = s.attributes?.ip || "--";
               const rawName = s.attributes?.friendly_name || s.entity_id.replace("device_tracker.miwifi_", "");
               const conn = s.attributes?.connection || "Wi-Fi";
-              const online = s.attributes?.online || "";
+              const sigText = formatMiSignal(s.attributes?.signal);
               const known = KNOWN_IP_MAP[ip];
               if (known) {
                 return `
                   <div class="ctrl-btn ${known.cls}" data-action="open-dev" data-target="${known.target}">
                     <span>${known.icon} ${known.label}</span>
-                    <small class="mono">${ip} • ${known.room} • ${conn}</small>
+                    <small class="mono">${ip} • ${known.room} • ${conn}${sigText}</small>
                   </div>
                 `;
               }
@@ -1441,7 +1449,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
               return `
                 <div class="ctrl-btn" data-action="more-info" data-entity="${s.entity_id}">
                   <span>${icon} ${rawName}</span>
-                  <small class="mono">${ip} • ${conn}${online ? " • " + online : ""}</small>
+                  <small class="mono">${ip} • ${conn}${sigText}</small>
                 </div>
               `;
             })
@@ -1528,12 +1536,21 @@ class IotFloorplanTopologyCard extends HTMLElement {
           return 0;
         });
 
+      const formatTpSignal = (sig) => {
+        const v = parseFloat(sig);
+        if (isNaN(v) || v === 0) return "";
+        if (v >= -55) return ` • 🟢 ${Math.round(v)} dBm`;
+        if (v >= -69) return ` • 🟡 ${Math.round(v)} dBm`;
+        return ` • 🔴 ${Math.round(v)} dBm`;
+      };
+
       const tpClientCardsHtml = tpOnlineClients.length > 0
         ? tpOnlineClients
             .map((s) => {
               const ip = s.attributes?.ip || "--";
               const rawName = s.attributes?.host_name || s.attributes?.friendly_name || s.entity_id.replace("device_tracker.", "");
               const band = s.attributes?.band || s.attributes?.connection || "Wi-Fi";
+              const sigText = formatTpSignal(s.attributes?.signal);
               const known = KNOWN_TP_IP_MAP[ip];
               if (known) {
                 const actionAttrs = known.target
@@ -1542,7 +1559,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
                 return `
                   <div class="ctrl-btn ${known.cls}" ${actionAttrs}>
                     <span>${known.icon} ${known.label}</span>
-                    <small class="mono">${ip} • ${known.room} • ${band}</small>
+                    <small class="mono">${ip} • ${known.room} • ${band}${sigText}</small>
                   </div>
                 `;
               }
@@ -1556,7 +1573,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
               return `
                 <div class="ctrl-btn" data-action="more-info" data-entity="${s.entity_id}">
                   <span>${icon} ${rawName}</span>
-                  <small class="mono">${ip} • ${band}</small>
+                  <small class="mono">${ip} • ${band}${sigText}</small>
                 </div>
               `;
             })
