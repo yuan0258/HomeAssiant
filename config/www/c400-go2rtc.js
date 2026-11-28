@@ -182,15 +182,18 @@ const DEVICE_CATALOG = {
   cht_modem: {
     id: "cht_modem",
     icon: "📠",
-    name: "第一層：中華電信路由器 / 數據機 (小烏龜)",
+    name: "第一層：中華電信光世代數據機 (Askey RTF8207W)",
     room: "弱電箱 (第一層 NAT)",
-    ip: "192.168.1.1 / 24",
-    connType: "Hop 2: 192.168.1.1",
-    model: "CHT VDSL2 / GPON HGW",
-    primaryEntity: "sensor.system_monitor_ipv4_address_wlan0",
-    description: "負責中華電信 PPPoE/DHCP 撥號上網與第一層 NAT (192.168.1.x)，下方透過實體網路線接入小米 WiFi 7 路由器 WAN 口。",
+    ip: "192.168.1.1 / 24 (HTTPS: 443)",
+    connType: "Hop 2: 192.168.1.1 • Ping 即時監控",
+    model: "Askey RTF8207W (CHT GPON)",
+    primaryEntity: "binary_sensor.192_168_1_1",
+    description: "中華電信光世代光纖數據機 (Askey RTF8207W)，負責 HiNet PPPoE 撥號上網與第一層 NAT (192.168.1.0/24)，下方透過實體網路線分別接入孝親房小米 BE3600 (192.168.1.103) 與主臥室 TP-Link_609C (192.168.1.101)。",
     entities: [
-      "sensor.system_monitor_ipv4_address_wlan0",
+      "binary_sensor.192_168_1_1",
+      "sensor.192_168_1_1_round_trip_time_average",
+      "sensor.miwifi_44_f7_70_70_27_24_wan_ip_address",
+      "sensor.tp_link_router_wan_ipv4_address",
       "sensor.system_monitor_ipv4_address_tailscale0"
     ]
   },
@@ -690,8 +693,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=47", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=47", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=48", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=48", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -994,6 +997,15 @@ class IotFloorplanTopologyCard extends HTMLElement {
       el.innerHTML = html;
       if (cls) el.className = `status-pill ${cls}`;
     };
+
+    const chtOnline = this._getState("binary_sensor.192_168_1_1", "on") === "on";
+    const chtRttRaw = parseFloat(this._getState("sensor.192_168_1_1_round_trip_time_average", "NaN"));
+    const chtRttText = !isNaN(chtRttRaw) ? ` • ${chtRttRaw.toFixed(1)}ms` : "";
+    setBadge(
+      "badge-cht-modem",
+      chtOnline ? `🟢 192.168.1.1${chtRttText}` : "🔴 192.168.1.1 離線",
+      chtOnline ? "pill-amber" : "pill-muted"
+    );
 
     const miDevLocal = this._getState("sensor.miwifi_44_f7_70_70_27_24_devices", "--");
     const devCount = !["--", "unavailable", "unknown"].includes(miDevLocal)
@@ -1694,21 +1706,31 @@ class IotFloorplanTopologyCard extends HTMLElement {
     } else if (devKey === "wan_internet" || devKey === "cht_modem") {
       const tsIp = this._getState("sensor.system_monitor_ipv4_address_tailscale0", "100.113.142.12");
       const lanIp = this._getState("sensor.system_monitor_ipv4_address_wlan0", "192.168.31.212");
+      const chtOnline = this._getState("binary_sensor.192_168_1_1", "on") === "on";
+      const chtRttRaw = parseFloat(this._getState("sensor.192_168_1_1_round_trip_time_average", "NaN"));
+      const chtRttText = !isNaN(chtRttRaw) ? `${chtRttRaw.toFixed(1)} ms` : "偵測中";
       controlsHtml = `
         <div class="modal-section">
-          <div class="section-title">🖧 全屋雙層 NAT 路由與 Tailscale P2P 穿透架構</div>
+          <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span>🖧 全屋雙層 NAT 路由與 Tailscale P2P 穿透架構</span>
+            <a class="mini-pill-btn" href="https://192.168.1.1" target="_blank" style="text-decoration:none;border-color:rgba(251,191,36,0.5);color:#fbbf24;">🌐 開啟小烏龜管理後台 (https://192.168.1.1) ↗</a>
+          </div>
           <div class="control-grid">
             <div class="ctrl-btn active-blue">
               <span>🌐 中華電信 HiNet 外網</span>
               <small class="mono">WAN IP: 61.230.62.23</small>
             </div>
             <div class="ctrl-btn active-amber">
-              <span>📠 第一層：中華電信小烏龜</span>
-              <small class="mono">Hop 2: 192.168.1.1 / 24</small>
+              <span>📠 第一層：Askey RTF8207W</span>
+              <small class="mono">${chtOnline ? "🟢 在線" : "🔴 離線"} • 192.168.1.1 • 延遲 ${chtRttText}</small>
             </div>
             <div class="ctrl-btn active-blue" data-action="open-dev" data-target="xiaomi_router">
-              <span>🛜 第二層：小米 WiFi 7</span>
-              <small class="mono">Hop 1: 192.168.31.1 / 24</small>
+              <span>🛜 第二層 A：小米 BE3600</span>
+              <small class="mono">WAN: 192.168.1.103 ➔ LAN: 192.168.31.1</small>
+            </div>
+            <div class="ctrl-btn active-blue" data-action="open-dev" data-target="tplink_router">
+              <span>📡 第二層 B：TP-Link_609C</span>
+              <small class="mono">WAN: 192.168.1.101 ➔ LAN: 192.168.0.1</small>
             </div>
             <div class="ctrl-btn active-emerald" data-action="open-dev" data-target="pi4_hub">
               <span>🍓 樹莓派 4 雙網卡中樞</span>
@@ -2778,11 +2800,11 @@ class IotFloorplanTopologyCard extends HTMLElement {
               <div class="topo-node-left">
                 <span class="topo-icon">📠</span>
                 <div>
-                  <div class="topo-title">第一層：中華電信路由器 / 數據機 (小烏龜)</div>
+                  <div class="topo-title">第一層：中華電信光世代數據機 (Askey RTF8207W)</div>
                   <div class="topo-sub">網段：<span class="mono">192.168.1.1 / 24</span> • 負責撥號上網與第一層 NAT</div>
                 </div>
               </div>
-              <span class="status-pill pill-amber mono">Hop 2: 192.168.1.1</span>
+              <span id="badge-cht-modem" class="status-pill pill-amber mono">192.168.1.1</span>
             </div>
 
             <div class="topo-connector">
