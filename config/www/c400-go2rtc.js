@@ -197,17 +197,28 @@ const DEVICE_CATALOG = {
   xiaomi_router: {
     id: "xiaomi_router",
     icon: "🛜",
-    name: "第二層：Xiaomi 路由器 BE3600 (RN06 / Xiaomi_wifi7)",
+    name: "第二層 A：Xiaomi 路由器 BE3600 (RN06 / Xiaomi_wifi7)",
     room: "孝親房 (次臥)",
-    ip: "192.168.31.1 / 24 (MAC: 44:F7:70:70:27:24)",
-    connType: "Hop 1: 192.168.31.1 • 預設 SSID: m06_minet_2724",
-    model: "RN06 (xiaomi.router.rn06) • SN: 60388/K4Y100066",
+    ip: "LAN: 192.168.31.1 • WAN: 192.168.1.103",
+    connType: "區網本地 API 即時監控 (MiWiFi)",
+    model: "RN06 (xiaomi.router.rn06) • MAC: 44:F7:70:70:27:24",
     deviceId: "a84133e5750822defd8167475a9d7c8c",
-    primaryEntity: "sensor.xiaomi_rn06_2724_connected_device_number",
-    description: "Xiaomi 路由器 BE3600 (型號 RN06，製造號碼 DVB4494US，2024年製，電源 12V⎓1.5A)。全屋主力 2.4GHz / 5GHz Wi-Fi 7 區網路由器，管理 192.168.31.0/24 網段內所有智慧家庭裝置與樹莓派中樞。",
+    primaryEntity: "sensor.miwifi_44_f7_70_70_27_24_devices",
+    description: "Xiaomi 路由器 BE3600 (型號 RN06，韌體 2.0.83)。全屋主力 2.4GHz / 5GHz Wi-Fi 7 區網路由器，已升級為區網本地 API (MiWiFi) 即時監控連線裝置數、WAN 下載/上傳網速、記憶體使用率、Wi-Fi 開關、指示燈與一鍵重啟。",
     entities: [
-      "sensor.xiaomi_rn06_2724_connected_device_number",
-      "sensor.system_monitor_ipv4_address_wlan0"
+      "sensor.miwifi_44_f7_70_70_27_24_devices",
+      "sensor.miwifi_44_f7_70_70_27_24_devices_5g",
+      "sensor.miwifi_44_f7_70_70_27_24_devices_2_4g",
+      "sensor.miwifi_44_f7_70_70_27_24_devices_lan",
+      "sensor.miwifi_44_f7_70_70_27_24_wan_download_speed",
+      "sensor.miwifi_44_f7_70_70_27_24_wan_upload_speed",
+      "sensor.miwifi_44_f7_70_70_27_24_memory_usage",
+      "sensor.miwifi_44_f7_70_70_27_24_uptime",
+      "sensor.miwifi_44_f7_70_70_27_24_wan_ip_address",
+      "binary_sensor.miwifi_44_f7_70_70_27_24_wan_link",
+      "switch.miwifi_44_f7_70_70_27_24_wifi_2_4g",
+      "light.miwifi_44_f7_70_70_27_24_led",
+      "button.miwifi_44_f7_70_70_27_24_reboot"
     ]
   },
   pi4_hub: {
@@ -511,10 +522,10 @@ const DEVICE_CATALOG = {
     ip: "110V / 220V / CAT.6 / TV",
     connType: "成馨空間設計圖號",
     model: "Electrical & Weak-Current Legend",
-    primaryEntity: "sensor.xiaomi_rn06_2724_connected_device_number",
+    primaryEntity: "sensor.miwifi_44_f7_70_70_27_24_devices",
     description: "平面圖上標示之水電與弱電工程圖號：🔵 C 為電腦網路插座 (CAT.6)、🟠 Φ 為 110V/220V 電源插座、🟣 TV 為電視同軸插座、🟢 TEL 為電話弱電插座。",
     entities: [
-      "sensor.xiaomi_rn06_2724_connected_device_number",
+      "sensor.miwifi_44_f7_70_70_27_24_devices",
       "sensor.system_monitor_ipv4_address_wlan0"
     ]
   }
@@ -676,8 +687,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=38", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=38", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=39", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=39", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -892,7 +903,10 @@ class IotFloorplanTopologyCard extends HTMLElement {
     }
 
     // 2b. Routers & Pi4 live status on SVG
-    const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
+    const miDevLocal = this._getState("sensor.miwifi_44_f7_70_70_27_24_devices", "--");
+    const devCount = !["--", "unavailable", "unknown"].includes(miDevLocal)
+      ? miDevLocal
+      : this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "--");
     setElText("svg-router-status", `31.1 • ${devCount}台`);
 
     const tpCount = this._getState("sensor.tp_link_router_total_clients", "--");
@@ -978,8 +992,20 @@ class IotFloorplanTopologyCard extends HTMLElement {
       if (cls) el.className = `status-pill ${cls}`;
     };
 
-    const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
-    setBadge("badge-xiaomi-router", `31.1 • ${devCount}台`, "pill-blue");
+    const miDevLocal = this._getState("sensor.miwifi_44_f7_70_70_27_24_devices", "--");
+    const devCount = !["--", "unavailable", "unknown"].includes(miDevLocal)
+      ? miDevLocal
+      : this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "--");
+    const miDlRaw = parseFloat(this._getState("sensor.miwifi_44_f7_70_70_27_24_wan_download_speed", "NaN"));
+    const miMemRaw = parseFloat(this._getState("sensor.miwifi_44_f7_70_70_27_24_memory_usage", "NaN"));
+    const miDlText = !isNaN(miDlRaw) ? `↓${miDlRaw >= 10 ? miDlRaw.toFixed(0) : miDlRaw.toFixed(1)}M` : "";
+    const miMemText = !isNaN(miMemRaw) ? `RAM ${Math.round(miMemRaw)}%` : "";
+    const miExtras = [miDlText, miMemText].filter(Boolean).join(" • ");
+    setBadge(
+      "badge-xiaomi-router",
+      `31.1 • ${devCount}台${miExtras ? " • " + miExtras : ""}`,
+      "pill-blue"
+    );
 
     const tpCount = this._getState("sensor.tp_link_router_total_clients", "--");
     const tpCpu = this._getState("sensor.tp_link_router_cpu_used", "--");
@@ -2611,7 +2637,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
                   <span class="topo-icon">🛜</span>
                   <div>
                     <div class="topo-title">第二層 A：Xiaomi BE3600 (孝親房)</div>
-                    <div class="topo-sub">主網段：<span class="mono">192.168.31.1 / 24</span> • Wi-Fi 7</div>
+                    <div class="topo-sub">主網段：<span class="mono">192.168.31.1</span> • WAN: <span class="mono">192.168.1.103</span></div>
                   </div>
                 </div>
                 <span id="badge-xiaomi-router" class="status-pill pill-blue mono">31.1</span>
