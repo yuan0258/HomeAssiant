@@ -166,9 +166,14 @@ const DEVICE_CATALOG = {
     connType: "Tailscale P2P 加密隧道",
     model: "Apple iPhone (iPhone19,7)",
     deviceId: "ee70e807b3a7618c010ee3e520d13f46",
-    primaryEntity: "device_tracker.iphone",
-    description: "透過 Tailscale WireGuard P2P 加密隧道直接穿透兩層 NAT，在外網 5G 環境下仍可直連家中樹莓派 4 (100.113.142.12)。",
-    entities: ["device_tracker.iphone", "person.wo_de_zhu_bei_jia"]
+    primaryEntity: "device_tracker.private_ble_device_ccbbe6",
+    description: "整合樹莓派 4 內建藍牙 BLE (IRK 室內在場與距離偵測) 與 Tailscale WireGuard P2P 加密隧道，在家精準顯示距書房距離，外網 5G 直連家中樹莓派 4。",
+    entities: [
+      "device_tracker.private_ble_device_ccbbe6",
+      "sensor.private_ble_device_ccbbe6_estimated_distance",
+      "device_tracker.iphone",
+      "person.wo_de_zhu_bei_jia"
+    ]
   },
   cht_modem: {
     id: "cht_modem",
@@ -644,8 +649,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=31", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=31", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=32", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=32", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -944,6 +949,23 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
     const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
     setBadge("badge-xiaomi-router", `Hop 1: 192.168.31.1 • 連線 ${devCount} 台`, "pill-blue");
+
+    // iPhone BLE Presence & Estimated Distance
+    const bleTrack = this._getState("device_tracker.private_ble_device_ccbbe6", "not_home");
+    const bleDistRaw = parseFloat(this._getState("sensor.private_ble_device_ccbbe6_estimated_distance", "NaN"));
+    const bleHome = bleTrack === "home";
+    const distText = !isNaN(bleDistRaw) ? `${bleDistRaw.toFixed(1)}m` : "--";
+    setBadge(
+      "badge-iphone-ble",
+      bleHome ? `🟢 在家 • 距書房 ${distText}` : "⚪ 離家 (Tailscale)",
+      bleHome ? "pill-emerald" : "pill-muted"
+    );
+    const fpBle = this.shadowRoot.getElementById("fp-ble-badge");
+    if (fpBle) {
+      fpBle.textContent = bleHome ? `📱 在家 · ${distText}` : "📱 離家";
+      fpBle.style.borderColor = bleHome ? "rgba(52, 211, 153, 0.55)" : "rgba(148, 163, 184, 0.3)";
+      fpBle.style.color = bleHome ? "#6ee7b7" : "#94a3b8";
+    }
 
     const cpuTemp = this._getState("sensor.system_monitor_processor_temperature", "--");
     const cpuUse = this._getState("sensor.system_monitor_processor_use", "--");
@@ -2463,7 +2485,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
             <div class="fp-controls">
               <button id="fp-btn-iso" class="fp-toggle-btn" title="切換 2.5D 傾斜微縮模型 / 2D 俯視">🧊 2.5D 傾斜視角</button>
               <button id="fp-btn-theme" class="fp-toggle-btn" title="切換夜間霓虹 / 白晝採光氛圍">🌙 夜間霓虹</button>
-              <span class="badge-tag">即時狀態連動</span>
+              <span id="fp-ble-badge" class="badge-tag" style="cursor:pointer;" title="iPhone BLE 室內距離偵測 (點擊查看詳情)">📱 BLE 偵測中</span>
             </div>
           </div>
           <div id="fp-svg-container">
@@ -2498,10 +2520,11 @@ class IotFloorplanTopologyCard extends HTMLElement {
                 <div class="topo-node-left">
                   <span class="topo-icon">📱</span>
                   <div>
-                    <div class="topo-title">iPhone (外出遠端連線)</div>
+                    <div class="topo-title">iPhone (BLE 定位 / 外出遠端)</div>
                     <div class="topo-sub">Tailscale: <span class="mono">100.78.218.46</span> (直通 Pi4)</div>
                   </div>
                 </div>
+                <span id="badge-iphone-ble" class="status-pill pill-emerald">📡 BLE 偵測中</span>
               </div>
             </div>
 
@@ -2766,6 +2789,10 @@ class IotFloorplanTopologyCard extends HTMLElement {
         localStorage.setItem("ha_fp_day_mode", next);
         applyFpVisualModes();
       });
+    }
+    const fpBleBadge = this.shadowRoot.getElementById("fp-ble-badge");
+    if (fpBleBadge) {
+      fpBleBadge.addEventListener("click", () => this._openDeviceModal("iphone_tailscale"));
     }
     applyFpVisualModes();
   }
