@@ -690,8 +690,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=40", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=40", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=41", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=41", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -1388,70 +1388,109 @@ class IotFloorplanTopologyCard extends HTMLElement {
         </div>
       `;
     } else if (devKey === "xiaomi_router") {
-      const devCount = this._getState("sensor.xiaomi_rn06_2724_connected_device_number", "9");
+      const guestOn = this._getState("switch.miwifi_44_f7_70_70_27_24_wifi_guest", "off") === "on";
+      const wifi24On = this._getState("switch.miwifi_44_f7_70_70_27_24_wifi_2_4g", "on") === "on";
+      const ledOn = this._getState("light.miwifi_44_f7_70_70_27_24_led", "on") === "on";
+      const fwState = this._getState("update.miwifi_44_f7_70_70_27_24_firmware_update", "off");
+      const fwCur = this._getAttr("update.miwifi_44_f7_70_70_27_24_firmware_update", "installed_version", "2.0.83");
+      const fwLat = this._getAttr("update.miwifi_44_f7_70_70_27_24_firmware_update", "latest_version", fwCur);
+
+      const KNOWN_IP_MAP = {
+        "192.168.31.212": { icon: "🍓", label: "樹莓派 4 中樞", room: "書房", target: "pi4_hub", cls: "active-emerald" },
+        "192.168.31.104": { icon: "📹", label: "小米攝影機 C400", room: "客廳", target: "c400_camera", cls: "active-blue" },
+        "192.168.31.15":  { icon: "📺", label: "Sony 55X85K 電視", room: "客廳", target: "sony_tv", cls: "active-blue" },
+        "192.168.31.143": { icon: "💡", label: "米家床頭燈 2", room: "小孩房", target: "bedside_lamp", cls: "active-amber" },
+        "192.168.31.229": { icon: "🔊", label: "HomePod Mini", room: "小孩房", target: "homepod_mini", cls: "active-emerald" },
+        "192.168.31.97":  { icon: "🖥️", label: "Samsung M7 螢幕", room: "書房", target: "samsung_m7", cls: "active-blue" },
+        "192.168.31.102": { icon: "🍼", label: "Lollipop 嬰兒攝影機", room: "書房 (樺)", target: "lollipop_camera", cls: "active-emerald" },
+        "192.168.31.129": { icon: "🔊", label: "小愛音箱 mini", room: "書房", target: "xiaoai_mini", cls: "active-amber" },
+      };
+
+      const allStates = (this._hass && this._hass.states) ? Object.values(this._hass.states) : [];
+      const onlineClients = allStates
+        .filter((s) => s.entity_id.startsWith("device_tracker.miwifi_") && s.state === "home")
+        .sort((a, b) => {
+          const ipA = String(a.attributes?.ip || "0.0.0.0").split(".").map((n) => parseInt(n, 10) || 0);
+          const ipB = String(b.attributes?.ip || "0.0.0.0").split(".").map((n) => parseInt(n, 10) || 0);
+          for (let i = 0; i < 4; i++) {
+            if (ipA[i] !== ipB[i]) return ipA[i] - ipB[i];
+          }
+          return 0;
+        });
+
+      const clientCardsHtml = onlineClients.length > 0
+        ? onlineClients
+            .map((s) => {
+              const ip = s.attributes?.ip || "--";
+              const rawName = s.attributes?.friendly_name || s.entity_id.replace("device_tracker.miwifi_", "");
+              const conn = s.attributes?.connection || "Wi-Fi";
+              const online = s.attributes?.online || "";
+              const known = KNOWN_IP_MAP[ip];
+              if (known) {
+                return `
+                  <div class="ctrl-btn ${known.cls}" data-action="open-dev" data-target="${known.target}">
+                    <span>${known.icon} ${known.label}</span>
+                    <small class="mono">${ip} • ${known.room} • ${conn}</small>
+                  </div>
+                `;
+              }
+              const lower = rawName.toLowerCase();
+              const icon = lower.includes("iphone") ? "📱" : lower.includes("ipad") ? "📲" : lower.includes("laptop") || lower.includes("desktop") || lower.includes("mac") ? "💻" : "📶";
+              return `
+                <div class="ctrl-btn" data-action="more-info" data-entity="${s.entity_id}">
+                  <span>${icon} ${rawName}</span>
+                  <small class="mono">${ip} • ${conn}${online ? " • " + online : ""}</small>
+                </div>
+              `;
+            })
+            .join("")
+        : `<div style="padding:10px 12px;color:#94a3b8;font-size:12.5px;">目前無偵測到在線裝置</div>`;
+
       controlsHtml = `
         <div class="modal-section">
           <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <span>🏷️ Xiaomi 路由器 BE3600 (RN06) 原廠硬體規格與認證資訊</span>
-            <a class="mini-pill-btn" href="http://192.168.31.1" target="_blank" style="text-decoration:none;border-color:rgba(56,189,248,0.5);color:#38bdf8;">🌐 開啟路由器管理後台 (192.168.31.1 / miwifi.com) ↗</a>
+            <span>🎛️ 小米 BE3600 快捷控制與韌體狀態</span>
+            <a class="mini-pill-btn" href="http://192.168.31.1" target="_blank" style="text-decoration:none;border-color:rgba(56,189,248,0.5);color:#38bdf8;">🌐 開啟路由器管理後台 (192.168.31.1) ↗</a>
           </div>
-          <div class="control-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:10px;">
+          <div class="control-grid">
+            <button class="ctrl-btn ${guestOn ? "active-emerald" : ""}" data-action="toggle-switch" data-entity="switch.miwifi_44_f7_70_70_27_24_wifi_guest">
+              <span>${guestOn ? "📶 訪客 Wi-Fi：已開啟" : "🔒 訪客 Wi-Fi：已關閉"}</span>
+              <small>點擊一鍵開關訪客網路</small>
+            </button>
+            <button class="ctrl-btn ${wifi24On ? "active-blue" : ""}" data-action="toggle-switch" data-entity="switch.miwifi_44_f7_70_70_27_24_wifi_2_4g">
+              <span>📡 2.4G Wi-Fi：${wifi24On ? "開啟" : "關閉"}</span>
+              <small>IoT 設備主頻段開關</small>
+            </button>
+            <button class="ctrl-btn ${ledOn ? "active-amber" : ""}" data-action="toggle-light" data-entity="light.miwifi_44_f7_70_70_27_24_led">
+              <span>💡 路由器指示燈：${ledOn ? "開啟" : "關閉"}</span>
+              <small>孝親房夜間可一鍵關燈</small>
+            </button>
+            <button class="ctrl-btn ${fwState === "on" ? "active-amber" : "active-emerald"}" data-action="more-info" data-entity="update.miwifi_44_f7_70_70_27_24_firmware_update">
+              <span>${fwState === "on" ? "⬆️ 有新韌體可更新" : "✅ 韌體已是最新"}</span>
+              <small class="mono">目前 v${fwCur}${fwLat && fwLat !== fwCur ? " ➔ v" + fwLat : ""}</small>
+            </button>
+          </div>
+        </div>
+        <div class="modal-section">
+          <div class="section-title">🛜 小米 WiFi 7 路由器 (192.168.31.1) 即時在線設備一覽 (目前 ${onlineClients.length} 台在線)</div>
+          <div class="control-grid">
+            ${clientCardsHtml}
+          </div>
+        </div>
+        <div class="modal-section">
+          <div class="section-title">🏷️ Xiaomi 路由器 BE3600 (RN06) 原廠硬體規格</div>
+          <div class="control-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));">
             <div class="ctrl-btn active-blue" style="cursor:default;">
               <span>📦 產品名稱 / 型號</span>
               <small class="mono">Xiaomi 路由器 BE3600 (Model: RN06)</small>
             </div>
-            <div class="ctrl-btn active-emerald" style="cursor:default;">
-              <span>📶 網路名稱 (SSID)</span>
-              <small class="mono">預設: m06_minet_2724 • 現用: MissH</small>
+            <div class="ctrl-btn" style="cursor:default;">
+              <span>🔢 SN 序號 / MAC</span>
+              <small class="mono">SN: 60388/K4Y100066 • 44:F7:70:70:27:24</small>
             </div>
             <div class="ctrl-btn" style="cursor:default;">
-              <span>🔢 SN 序號 / 製造號碼</span>
-              <small class="mono">SN: 60388/K4Y100066 • SKU: DVB4494US</small>
-            </div>
-            <div class="ctrl-btn" style="cursor:default;">
-              <span>🖧 MAC 位址 / 電源規格</span>
-              <small class="mono">MAC: 44:F7:70:70:27:24 • 12V ⎓ 1.5A</small>
-            </div>
-            <div class="ctrl-btn" style="cursor:default;">
-              <span>📅 製造年份 / 管理位址</span>
-              <small class="mono">2024年 • 192.168.31.1 (miwifi.com)</small>
-            </div>
-            <div class="ctrl-btn" style="cursor:default;">
-              <span>🛡️ 安規與無線電認證</span>
-              <small class="mono">NCC: CCAH24LP1190T2 • BSMI: D39245 • FCC: 2AIMRRN06</small>
-            </div>
-          </div>
-        </div>
-        <div class="modal-section">
-          <div class="section-title">🛜 小米 WiFi 7 路由器 (192.168.31.1) 區網連線設備一覽 (目前 ${devCount} 台在線)</div>
-          <div class="control-grid">
-            <div class="ctrl-btn active-emerald" data-action="open-dev" data-target="pi4_hub">
-              <span>🍓 樹莓派 4 中樞</span>
-              <small class="mono">192.168.31.212 • 孝親房</small>
-            </div>
-            <div class="ctrl-btn active-blue" data-action="open-dev" data-target="c400_camera">
-              <span>📹 小米攝影機 C400</span>
-              <small class="mono">192.168.31.104 • 客廳</small>
-            </div>
-            <div class="ctrl-btn active-blue" data-action="open-dev" data-target="sony_tv">
-              <span>📺 Sony 55X85K 電視</span>
-              <small class="mono">192.168.31.15 • 客廳</small>
-            </div>
-            <div class="ctrl-btn active-amber" data-action="open-dev" data-target="bedside_lamp">
-              <span>💡 米家床頭燈 2</span>
-              <small class="mono">192.168.31.143 • 小孩房</small>
-            </div>
-            <div class="ctrl-btn active-emerald" data-action="open-dev" data-target="homepod_mini">
-              <span>🔊 HomePod Mini</span>
-              <small class="mono">192.168.31.229 • 小孩房</small>
-            </div>
-            <div class="ctrl-btn active-blue" data-action="open-dev" data-target="samsung_m7">
-              <span>🖥️ Samsung M7 螢幕</span>
-              <small class="mono">192.168.31.97 • 書房</small>
-            </div>
-            <div class="ctrl-btn active-emerald" data-action="open-dev" data-target="lollipop_camera">
-              <span>🍼 Lollipop 嬰兒攝影機</span>
-              <small class="mono">192.168.31.102 • 書房 (樺)</small>
+              <span>🛡️ 安規認證 / 電源</span>
+              <small class="mono">NCC: CCAH24LP1190T2 • 12V ⎓ 1.5A</small>
             </div>
           </div>
         </div>
@@ -1732,78 +1771,6 @@ class IotFloorplanTopologyCard extends HTMLElement {
               <input type="text" id="xiaoai-directive-input" placeholder="輸入米家指令，例如：打開客廳燈、現在幾度、關閉床頭燈" style="flex:1;background:#0f172a;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:8px 12px;color:#f8fafc;font-size:13px;" />
               <button class="mini-pill-btn" style="background:#0284c7;color:#fff;border-color:#38bdf8;padding:8px 14px;font-weight:600;" data-action="xiaoai-directive">🚀 執行指令</button>
             </div>
-          </div>
-        </div>
-      `;
-    } else if (devKey === "xiaomi_router") {
-      const guestOn = this._getState("switch.miwifi_44_f7_70_70_27_24_wifi_guest", "off") === "on";
-      const wifi24On = this._getState("switch.miwifi_44_f7_70_70_27_24_wifi_2_4g", "on") === "on";
-      const ledOn = this._getState("light.miwifi_44_f7_70_70_27_24_led", "on") === "on";
-      const fwState = this._getState("update.miwifi_44_f7_70_70_27_24_firmware_update", "off");
-      const fwCur = this._getAttr("update.miwifi_44_f7_70_70_27_24_firmware_update", "installed_version", "2.0.83");
-      const fwLat = this._getAttr("update.miwifi_44_f7_70_70_27_24_firmware_update", "latest_version", fwCur);
-
-      const allStates = (this._hass && this._hass.states) ? Object.values(this._hass.states) : [];
-      const onlineClients = allStates
-        .filter((s) => s.entity_id.startsWith("device_tracker.miwifi_") && s.state === "home")
-        .sort((a, b) => {
-          const ipA = String(a.attributes?.ip || "0.0.0.0").split(".").map((n) => parseInt(n, 10) || 0);
-          const ipB = String(b.attributes?.ip || "0.0.0.0").split(".").map((n) => parseInt(n, 10) || 0);
-          for (let i = 0; i < 4; i++) {
-            if (ipA[i] !== ipB[i]) return ipA[i] - ipB[i];
-          }
-          return 0;
-        });
-
-      const clientRowsHtml = onlineClients.length > 0
-        ? onlineClients
-            .map((s) => {
-              const name = s.attributes?.friendly_name || s.entity_id.replace("device_tracker.miwifi_", "");
-              const ip = s.attributes?.ip || "--";
-              const conn = s.attributes?.connection || "Wi-Fi";
-              const online = s.attributes?.online || "--";
-              return `
-                <div class="entity-row" data-action="more-info" data-entity="${s.entity_id}" style="padding:8px 12px;">
-                  <div>
-                    <div class="ent-name">🟢 ${name}</div>
-                    <div class="ent-id mono">${ip} • 連線時長 ${online}</div>
-                  </div>
-                  <div class="ent-val">
-                    <span class="status-pill pill-blue" style="font-size:11px;padding:2px 8px;">${conn}</span>
-                    <span class="ent-arrow">↗</span>
-                  </div>
-                </div>
-              `;
-            })
-            .join("")
-        : `<div style="padding:10px 12px;color:#94a3b8;font-size:12.5px;">目前無偵測到在線裝置</div>`;
-
-      controlsHtml = `
-        <div class="modal-section">
-          <div class="section-title">🎛️ 小米 BE3600 快捷控制與韌體狀態</div>
-          <div class="control-grid">
-            <button class="ctrl-btn ${guestOn ? "active-emerald" : ""}" data-action="toggle-switch" data-entity="switch.miwifi_44_f7_70_70_27_24_wifi_guest">
-              <span>${guestOn ? "📶 訪客 Wi-Fi：已開啟" : "🔒 訪客 Wi-Fi：已關閉"}</span>
-              <small>點擊一鍵開關訪客網路</small>
-            </button>
-            <button class="ctrl-btn ${wifi24On ? "active-blue" : ""}" data-action="toggle-switch" data-entity="switch.miwifi_44_f7_70_70_27_24_wifi_2_4g">
-              <span>📡 2.4G Wi-Fi：${wifi24On ? "開啟" : "關閉"}</span>
-              <small>IoT 設備主頻段開關</small>
-            </button>
-            <button class="ctrl-btn ${ledOn ? "active-amber" : ""}" data-action="toggle-light" data-entity="light.miwifi_44_f7_70_70_27_24_led">
-              <span>💡 路由器指示燈：${ledOn ? "開啟" : "關閉"}</span>
-              <small>孝親房夜間可一鍵關燈</small>
-            </button>
-            <button class="ctrl-btn ${fwState === "on" ? "active-amber" : "active-emerald"}" data-action="more-info" data-entity="update.miwifi_44_f7_70_70_27_24_firmware_update">
-              <span>${fwState === "on" ? "⬆️ 有新韌體可更新" : "✅ 韌體已是最新"}</span>
-              <small class="mono">目前 v${fwCur}${fwLat && fwLat !== fwCur ? " ➔ v" + fwLat : ""}</small>
-            </button>
-          </div>
-        </div>
-        <div class="modal-section">
-          <div class="section-title">📱 目前已連線裝置即時清單 (${onlineClients.length} 台在線)</div>
-          <div class="entity-list" style="max-height:240px;overflow-y:auto;">
-            ${clientRowsHtml}
           </div>
         </div>
       `;
