@@ -403,17 +403,32 @@ const DEVICE_CATALOG = {
       "sensor.xiaomi_lx01_d7ab_conversation"
     ]
   },
+  tplink_router: {
+    id: "tplink_router",
+    icon: "📡",
+    name: "TP-Link_609C 路由器 (主臥室)",
+    room: "主臥室 Master Bedroom",
+    ip: "192.168.0.1 / 24 (次網段 Wi-Fi)",
+    connType: "家中第二台 Wi-Fi 路由器",
+    model: "TP-Link (SSID: TP-Link_609C)",
+    primaryEntity: "vacuum.rockrobo_v1_6536_robot_cleaner",
+    description: "擺放於主臥室的家中第二台 Wi-Fi 路由器，負責主臥室無線覆蓋，並提供儲藏室米家掃拖機器人 1 代 (192.168.0.111) 連線。",
+    entities: [
+      "vacuum.rockrobo_v1_6536_robot_cleaner",
+      "sensor.rockrobo_v1_6536_battery_level"
+    ]
+  },
   // Architectural Rooms & Legend Modals
   room_master: {
     id: "room_master",
     icon: "🛏️",
     name: "主臥室 (Master Bedroom)",
     room: "右上主臥區",
-    ip: "床鋪尺寸: 180 × 188 cm",
-    connType: "空間與水電配置",
+    ip: "床鋪尺寸: 180 × 188 cm • 第二台 Wi-Fi: TP-Link_609C",
+    connType: "空間與網路配置",
     model: "成馨空間設計 · 御美學",
     primaryEntity: "sensor.miaomiaoce_o2_f576_temperature",
-    description: "主臥室配置雙人加大床位 (180×188cm)、整排系統衣櫃與床頭 110V 電源插座組，鄰接主衛浴與客廳區。",
+    description: "主臥室配置雙人加大床位 (180×188cm)、整排系統衣櫃、床頭 110V 電源插座組，並擺放家中第二台 Wi-Fi 路由器 TP-Link_609C (192.168.0.x)。",
     entities: [
       "sensor.miaomiaoce_o2_f576_temperature",
       "sensor.miaomiaoce_o2_f576_relative_humidity"
@@ -653,8 +668,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=35", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=35", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=36", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=36", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -741,6 +756,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
           lollipop_camera: "area.study_room",
           roborock_vacuum: "area.storage",
           xiaoai_mini: "area.study_room",
+          tplink_router: "area.bedroom_master",
           room_master: "area.bedroom_master",
           room_kitchen: "area.kitchen",
           room_bath_guest: "area.bathroom_guest",
@@ -2595,7 +2611,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
                   <div class="topo-title">智慧家庭中樞：樹莓派 4 (Raspberry Pi 4 / 書房)</div>
                   <div class="topo-sub">
                     位置：<span class="mono">書房 Study</span> • 區網 IP: <span class="mono">192.168.31.212</span> • TS: <span class="mono">100.113.142.12</span><br>
-                    服務：Home Assistant (8123) + go2rtc (8554) + WebSSH (7681) + 藍牙 (hci0)
+                    服務：Home Assistant (8123) + go2rtc (8554) + Scrypted (11080) + WebSSH (7681) + 藍牙 (hci0)
                   </div>
                 </div>
               </div>
@@ -2704,16 +2720,29 @@ class IotFloorplanTopologyCard extends HTMLElement {
               </div>
             </div>
 
-            <!-- Separate Subnet: Vacuum -->
-            <div class="topo-node node-dashed" data-device="roborock_vacuum">
-              <div class="topo-node-left">
-                <span class="topo-icon">🤖</span>
-                <div>
-                  <div class="topo-title">外部/跨網段設備：米家掃地機器人 1代 (儲藏室)</div>
-                  <div class="topo-sub">連線於 <span class="mono">TP-Link_609C (192.168.0.111)</span> • 透過小米雲端與樹莓派同步</div>
+            <!-- Second Wi-Fi Subnet: TP-Link_609C (Master Bedroom) + Vacuum -->
+            <div class="topo-row-2col">
+              <div class="topo-node node-purple" data-device="tplink_router">
+                <div class="topo-node-left">
+                  <span class="topo-icon">📡</span>
+                  <div>
+                    <div class="topo-title">第二台 Wi-Fi：TP-Link_609C (主臥室)</div>
+                    <div class="topo-sub">網段 <span class="mono">192.168.0.1 / 24</span> • 主臥無線覆蓋</div>
+                  </div>
                 </div>
+                <span class="status-pill pill-blue">主臥次網段</span>
               </div>
-              <span id="badge-vacuum" class="status-pill pill-blue">雲端橋接</span>
+
+              <div class="topo-node node-dashed" data-device="roborock_vacuum">
+                <div class="topo-node-left">
+                  <span class="topo-icon">🤖</span>
+                  <div>
+                    <div class="topo-title">米家掃地機器人 1代 (儲藏室)</div>
+                    <div class="topo-sub">連於 <span class="mono">TP-Link_609C (192.168.0.111)</span> • 小米雲端同步</div>
+                  </div>
+                </div>
+                <span id="badge-vacuum" class="status-pill pill-blue">雲端橋接</span>
+              </div>
             </div>
           </div>
         </div>
