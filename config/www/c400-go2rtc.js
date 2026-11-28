@@ -146,12 +146,14 @@ const DEVICE_CATALOG = {
     icon: "🌐",
     name: "網際網路 (Internet / 5G)",
     room: "外部廣域網路 (WAN)",
-    ip: "61.230.62.23 (HiNet)",
-    connType: "光纖/電話線 (WAN) + Tailscale",
+    ip: "61.230.62.23 (HiNet) • DNS: 168.95.1.1",
+    connType: "光纖/電話線 (WAN) + Ping 即時監控",
     model: "Chunghwa Telecom HiNet",
-    primaryEntity: "sensor.system_monitor_ipv4_address_tailscale0",
-    description: "中華電信 HiNet 外網連線，透過第一層數據機撥號上網，並搭配 Tailscale WireGuard P2P 加密隧道提供外網無縫穿透直連。",
+    primaryEntity: "binary_sensor.168_95_1_1",
+    description: "中華電信 HiNet 外網連線，透過第一層數據機撥號上網並即時監控 168.95.1.1 外網連通性與延遲，搭配 Tailscale WireGuard P2P 加密隧道提供外網無縫穿透直連。",
     entities: [
+      "binary_sensor.168_95_1_1",
+      "sensor.168_95_1_1_round_trip_time_average",
       "sensor.system_monitor_ipv4_address_tailscale0",
       "sensor.system_monitor_ipv4_address_wlan0",
       "device_tracker.iphone"
@@ -693,8 +695,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=48", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=48", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=49", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=49", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -997,6 +999,15 @@ class IotFloorplanTopologyCard extends HTMLElement {
       el.innerHTML = html;
       if (cls) el.className = `status-pill ${cls}`;
     };
+
+    const wanOnline = this._getState("binary_sensor.168_95_1_1", "on") === "on";
+    const wanRttRaw = parseFloat(this._getState("sensor.168_95_1_1_round_trip_time_average", "NaN"));
+    const wanRttText = !isNaN(wanRttRaw) ? ` • ${wanRttRaw.toFixed(1)}ms` : "";
+    setBadge(
+      "badge-wan-internet",
+      wanOnline ? `🟢 HiNet${wanRttText}` : "🔴 外網斷線",
+      wanOnline ? "pill-emerald" : "pill-muted"
+    );
 
     const chtOnline = this._getState("binary_sensor.192_168_1_1", "on") === "on";
     const chtRttRaw = parseFloat(this._getState("sensor.192_168_1_1_round_trip_time_average", "NaN"));
@@ -1706,6 +1717,9 @@ class IotFloorplanTopologyCard extends HTMLElement {
     } else if (devKey === "wan_internet" || devKey === "cht_modem") {
       const tsIp = this._getState("sensor.system_monitor_ipv4_address_tailscale0", "100.113.142.12");
       const lanIp = this._getState("sensor.system_monitor_ipv4_address_wlan0", "192.168.31.212");
+      const wanOnline = this._getState("binary_sensor.168_95_1_1", "on") === "on";
+      const wanRttRaw = parseFloat(this._getState("sensor.168_95_1_1_round_trip_time_average", "NaN"));
+      const wanRttText = !isNaN(wanRttRaw) ? `${wanRttRaw.toFixed(1)} ms` : "偵測中";
       const chtOnline = this._getState("binary_sensor.192_168_1_1", "on") === "on";
       const chtRttRaw = parseFloat(this._getState("sensor.192_168_1_1_round_trip_time_average", "NaN"));
       const chtRttText = !isNaN(chtRttRaw) ? `${chtRttRaw.toFixed(1)} ms` : "偵測中";
@@ -1718,7 +1732,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
           <div class="control-grid">
             <div class="ctrl-btn active-blue">
               <span>🌐 中華電信 HiNet 外網</span>
-              <small class="mono">WAN IP: 61.230.62.23</small>
+              <small class="mono">${wanOnline ? "🟢 在線" : "🔴 斷線"} • 61.230.62.23 • 延遲 ${wanRttText}</small>
             </div>
             <div class="ctrl-btn active-amber">
               <span>📠 第一層：Askey RTF8207W</span>
@@ -2776,6 +2790,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
                     <div class="topo-sub">外網 IP: <span class="mono">61.230.62.23</span> (HiNet)</div>
                   </div>
                 </div>
+                <span id="badge-wan-internet" class="status-pill pill-emerald mono">HiNet</span>
               </div>
 
               <div class="topo-node node-purple" data-device="iphone_tailscale">
