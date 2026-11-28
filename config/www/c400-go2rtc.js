@@ -697,8 +697,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=51", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=51", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=52", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=52", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -1554,6 +1554,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
       const KNOWN_TP_IP_MAP = {
         "192.168.0.111": { icon: "🤖", label: "米家掃拖機器人 1代", room: "儲藏室", target: "roborock_vacuum", cls: "active-amber" },
         "192.168.0.135": { icon: "🖥️", label: "27\" Smart Monitor M5", room: "主臥室", cls: "active-blue" },
+        "192.168.0.154": { icon: "💻", label: "薾之電腦 (erhchih)", room: "主臥室", cls: "active-blue" },
         "192.168.0.199": { icon: "📲", label: "薾之 iPad", room: "行動裝置", cls: "active-emerald" },
         "192.168.0.241": { icon: "📱", label: "薾之 iPhone", room: "行動裝置", cls: "active-emerald" },
         "192.168.0.248": { icon: "📱", label: "薾之 iPhone", room: "行動裝置", cls: "active-emerald" },
