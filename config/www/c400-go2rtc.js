@@ -690,8 +690,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=44", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=44", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=45", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=45", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -1505,6 +1505,9 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
       const KNOWN_TP_IP_MAP = {
         "192.168.0.111": { icon: "🤖", label: "米家掃拖機器人 1代", room: "儲藏室", target: "roborock_vacuum", cls: "active-amber" },
+        "192.168.0.199": { icon: "📲", label: "薾之 iPad", room: "行動裝置", cls: "active-emerald" },
+        "192.168.0.241": { icon: "📱", label: "薾之 iPhone", room: "行動裝置", cls: "active-emerald" },
+        "192.168.0.248": { icon: "📱", label: "薾之 iPhone", room: "行動裝置", cls: "active-emerald" },
       };
 
       const allStates = (this._hass && this._hass.states) ? Object.values(this._hass.states) : [];
@@ -1533,8 +1536,11 @@ class IotFloorplanTopologyCard extends HTMLElement {
               const band = s.attributes?.band || s.attributes?.connection || "Wi-Fi";
               const known = KNOWN_TP_IP_MAP[ip];
               if (known) {
+                const actionAttrs = known.target
+                  ? `data-action="open-dev" data-target="${known.target}"`
+                  : `data-action="more-info" data-entity="${s.entity_id}"`;
                 return `
-                  <div class="ctrl-btn ${known.cls}" data-action="open-dev" data-target="${known.target}">
+                  <div class="ctrl-btn ${known.cls}" ${actionAttrs}>
                     <span>${known.icon} ${known.label}</span>
                     <small class="mono">${ip} • ${known.room} • ${band}</small>
                   </div>
