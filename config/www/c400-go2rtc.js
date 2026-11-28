@@ -433,6 +433,8 @@ const DEVICE_CATALOG = {
     primaryEntity: "sensor.tp_link_router_total_clients",
     description: "擺放於主臥室的家中第二台 Wi-Fi 路由器，透過 HTTPS API 即時同步連線裝置數、CPU/RAM 負載與 Wi-Fi 開關，並提供儲藏室米家掃拖機器人 1 代連線。",
     entities: [
+      "binary_sensor.master_bedroom_sleeping",
+      "sensor.master_bedroom_wifi_activity",
       "sensor.tp_link_router_total_clients",
       "sensor.tp_link_router_total_main_wifi_clients",
       "sensor.tp_link_router_cpu_used",
@@ -695,8 +697,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
   async _loadFloorplanSvg() {
     try {
       const [svgRes, cssRes] = await Promise.all([
-        fetch("/local/floorplan/floorplan.svg?v=49", { cache: "no-cache" }),
-        fetch("/local/floorplan/floorplan.css?v=49", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.svg?v=50", { cache: "no-cache" }),
+        fetch("/local/floorplan/floorplan.css?v=50", { cache: "no-cache" }),
       ]);
       const svgText = await svgRes.text();
       const cssText = await cssRes.text();
@@ -918,7 +920,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
     setElText("svg-router-status", `31.1 • ${devCount}台`);
 
     const tpCount = this._getState("sensor.tp_link_router_total_clients", "--");
-    setElText("svg-tplink-status", `0.1 • ${tpCount}台`);
+    const mbSleep = this._getState("binary_sensor.master_bedroom_sleeping", "off") === "on";
+    setElText("svg-tplink-status", `0.1 • ${tpCount}台 • ${mbSleep ? "🌙就寢" : "👀活動"}`);
 
     const cpuTemp = this._getState("sensor.system_monitor_processor_temperature", "--");
     const cpuUse = this._getState("sensor.system_monitor_processor_use", "--");
@@ -1036,7 +1039,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
     const tpCount = this._getState("sensor.tp_link_router_total_clients", "--");
     const tpCpu = this._getState("sensor.tp_link_router_cpu_used", "--");
     const tpCpuShort = tpCpu !== "--" ? `${Math.round(parseFloat(tpCpu) || 0)}%` : "--";
-    setBadge("badge-tplink-router", `0.1 • ${tpCount}台 • CPU ${tpCpuShort}`, "pill-blue");
+    const mbSleep = this._getState("binary_sensor.master_bedroom_sleeping", "off") === "on";
+    setBadge("badge-tplink-router", `0.1 • ${tpCount}台 • CPU ${tpCpuShort} • ${mbSleep ? "🌙就寢" : "👀活動"}`, "pill-blue");
 
     // iPhone & iPad BLE Presence & Estimated Distance (元 & 樺 & 元平板)
     const bleTrack = this._getState("device_tracker.private_ble_device_ccbbe6", "not_home");
@@ -1533,6 +1537,13 @@ class IotFloorplanTopologyCard extends HTMLElement {
       const tp5gOn = this._getState("switch.tp_link_router_wifi_5g", "on") === "on";
       const tpGuest24On = this._getState("switch.tp_link_router_guest_wifi_2_4g", "off") === "on";
       const tpGuest5gOn = this._getState("switch.tp_link_router_guest_wifi_5g", "off") === "on";
+      const mbSleeping = this._getState("binary_sensor.master_bedroom_sleeping", "off") === "on";
+      const mbIdle = parseInt(this._getAttr("sensor.master_bedroom_wifi_activity", "idle_minutes", 0), 10) || 0;
+      const mbDeltaKb = parseFloat(this._getState("sensor.master_bedroom_wifi_activity", "0")) || 0;
+      const mbRateStr = mbDeltaKb >= 1024 ? `+${(mbDeltaKb / 1024).toFixed(1)} MB/分` : `+${Math.round(mbDeltaKb)} KB/分`;
+      const mbStatusBanner = mbSleeping
+        ? `<div style="background:rgba(99,102,241,0.18);border:1px solid rgba(129,140,248,0.45);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span style="color:#c7d2fe;font-weight:700;">🌙 主臥室疑似已就寢</span><span class="mono" style="font-size:12px;color:#94a3b8;">已連續靜止 ${mbIdle} 分鐘 • 本分流量 ${mbRateStr}</span></div>`
+        : `<div style="background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.4);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span style="color:#6ee7b7;font-weight:700;">👀 主臥室活動中</span><span class="mono" style="font-size:12px;color:#cbd5e1;">本分總流量 ${mbRateStr}${mbIdle > 0 ? " • 靜止 " + mbIdle + " 分鐘" : ""}</span></div>`;
 
       const KNOWN_TP_IP_MAP = {
         "192.168.0.111": { icon: "🤖", label: "米家掃拖機器人 1代", room: "儲藏室", target: "roborock_vacuum", cls: "active-amber" },
@@ -1575,6 +1586,8 @@ class IotFloorplanTopologyCard extends HTMLElement {
               const rawName = s.attributes?.host_name || s.attributes?.friendly_name || s.entity_id.replace("device_tracker.", "");
               const band = s.attributes?.band || s.attributes?.connection || "Wi-Fi";
               const sigText = formatTpSignal(s.attributes?.signal);
+              const spd = (parseFloat(s.attributes?.down_speed) || 0) + (parseFloat(s.attributes?.up_speed) || 0);
+              const actBadge = spd >= 2000 ? " • 🔥活躍" : " • 💤待機";
               const known = KNOWN_TP_IP_MAP[ip];
               if (known) {
                 const actionAttrs = known.target
@@ -1583,7 +1596,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
                 return `
                   <div class="ctrl-btn ${known.cls}" ${actionAttrs}>
                     <span>${known.icon} ${known.label}</span>
-                    <small class="mono">${ip} • ${known.room} • ${band}${sigText}</small>
+                    <small class="mono">${ip} • ${known.room} • ${band}${sigText}${actBadge}</small>
                   </div>
                 `;
               }
@@ -1597,7 +1610,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
               return `
                 <div class="ctrl-btn" data-action="more-info" data-entity="${s.entity_id}">
                   <span>${icon} ${rawName}</span>
-                  <small class="mono">${ip} • ${band}${sigText}</small>
+                  <small class="mono">${ip} • ${band}${sigText}${actBadge}</small>
                 </div>
               `;
             })
@@ -1606,6 +1619,7 @@ class IotFloorplanTopologyCard extends HTMLElement {
 
       controlsHtml = `
         <div class="modal-section">
+          ${mbStatusBanner}
           <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <span>🎛️ TP-Link_609C 快捷控制面板</span>
             <a class="mini-pill-btn" href="https://192.168.1.101:443" target="_blank" style="text-decoration:none;border-color:rgba(192,132,252,0.5);color:#c084fc;">🌐 開啟路由器管理後台 (192.168.1.101) ↗</a>
