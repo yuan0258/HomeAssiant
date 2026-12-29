@@ -9,7 +9,7 @@ function getStreamUrl(opts = {}) {
   const host = window.location.hostname || "192.168.31.212";
   const params = new URLSearchParams({
     src: opts.src || "c400_hd",
-    mode: "mse",
+    mode: opts.mode || (opts.src === "laptop_cam" ? "webrtc,mse" : "mse"),
   });
   if (opts.videoOnly) {
     params.set("media", "video");
@@ -375,7 +375,12 @@ const DEVICE_CATALOG = {
       "media_player.sony_km_55x85k_2",
       "media_player.sony_km_55x85k",
       "media_player.sony_km_55x85k_3",
-      "remote.sony_km_55x85k"
+      "remote.sony_km_55x85k",
+      "sensor.sony_dian_shi_cpu_shi_yong_lu",
+      "sensor.sony_dian_shi_ji_yi_ti_shi_yong_lu",
+      "sensor.sony_dian_shi_chu_cun_kong_jian_shi_yong_lu",
+      "sensor.sony_dian_shi_lian_xu_kai_ji_shi_jian",
+      "sensor.sony_dian_shi_mu_qian_ying_yong_cheng_shi"
     ]
   },
   roborock_vacuum: {
@@ -1848,7 +1853,47 @@ class IotFloorplanTopologyCard extends HTMLElement {
       const altEntity = devKey === "sony_tv" ? "media_player.sony_km_55x85k" : (devKey === "samsung_m7" ? "media_player.monitor_samsung_m7_32_ls32am700ucxzw" : mainEntity);
       const st = this._getState(mainEntity, "off");
       const stAlt = this._getState(altEntity, "off");
+      let tvSysHtml = "";
+      if (devKey === "sony_tv") {
+        const tvCpu = this._getState("sensor.sony_dian_shi_cpu_shi_yong_lu", "--");
+        const tvMem = this._getState("sensor.sony_dian_shi_ji_yi_ti_shi_yong_lu", "--");
+        const tvMemAvail = this._getAttr("sensor.sony_dian_shi_ji_yi_ti_shi_yong_lu", "mem_avail_mb", "--");
+        const tvMemTotal = this._getAttr("sensor.sony_dian_shi_ji_yi_ti_shi_yong_lu", "mem_total_mb", "--");
+        const tvDisk = this._getState("sensor.sony_dian_shi_chu_cun_kong_jian_shi_yong_lu", "--");
+        const tvDiskAvail = this._getAttr("sensor.sony_dian_shi_chu_cun_kong_jian_shi_yong_lu", "storage_avail", "--");
+        const tvDiskTotal = this._getAttr("sensor.sony_dian_shi_chu_cun_kong_jian_shi_yong_lu", "storage_total", "--");
+        const tvUp = this._getState("sensor.sony_dian_shi_lian_xu_kai_ji_shi_jian", "--");
+        const tvApp = this._getState("sensor.sony_dian_shi_mu_qian_ying_yong_cheng_shi", "--");
+        tvSysHtml = `
+          <div class="modal-section">
+            <div class="section-title">📊 Sony 55X85K 即時系統狀態 (ADB 監控)</div>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+              <div style="background:rgba(30,41,59,0.65);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:10px 12px;">
+                <div style="font-size:11px;color:#94a3b8;">CPU 使用率</div>
+                <div style="font-size:20px;font-weight:700;color:#fbbf24;margin-top:2px;">${tvCpu}${tvCpu !== "--" && tvCpu !== "unavailable" ? "%" : ""}</div>
+                <div style="font-size:11px;color:#64748b;margin-top:2px;">MediaTek MT5895 (4核)</div>
+              </div>
+              <div style="background:rgba(30,41,59,0.65);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:10px 12px;">
+                <div style="font-size:11px;color:#94a3b8;">記憶體使用率</div>
+                <div style="font-size:20px;font-weight:700;color:#38bdf8;margin-top:2px;">${tvMem}${tvMem !== "--" && tvMem !== "unavailable" ? "%" : ""}</div>
+                <div style="font-size:11px;color:#64748b;margin-top:2px;">可用 ${tvMemAvail} / ${tvMemTotal} MB</div>
+              </div>
+              <div style="background:rgba(30,41,59,0.65);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:10px 12px;">
+                <div style="font-size:11px;color:#94a3b8;">內部儲存空間</div>
+                <div style="font-size:18px;font-weight:700;color:#a78bfa;margin-top:2px;">${tvDisk}${tvDisk !== "--" && tvDisk !== "unavailable" ? "%" : ""}</div>
+                <div style="font-size:11px;color:#64748b;margin-top:2px;">剩餘 ${tvDiskAvail} / ${tvDiskTotal}</div>
+              </div>
+              <div style="background:rgba(30,41,59,0.65);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:10px 12px;">
+                <div style="font-size:11px;color:#94a3b8;">目前 App / 連續開機</div>
+                <div style="font-size:15px;font-weight:700;color:#4ade80;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${tvApp}</div>
+                <div style="font-size:11px;color:#64748b;margin-top:3px;">已開機 ${tvUp}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
       controlsHtml = `
+        ${tvSysHtml}
         <div class="modal-section">
           <div class="section-title">🎛️ 媒體播放與電源遙控 (${st} / ${stAlt})</div>
           <div class="control-grid">

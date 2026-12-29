@@ -1,8 +1,6 @@
 api:
   listen: ":1984"
   origin: "*"
-
-http:
   static_dir: /config/www
 
 rtsp:
@@ -10,23 +8,40 @@ rtsp:
 
 webrtc:
   listen: ":8555"
+  candidates:
+    - 192.168.31.212:8555
+    - 100.113.142.12:8555
+
+xiaomi:
+  "<XIAOMI_UID>": "<XIAOMI_CLOUD_TOKEN_V1>"
 
 streams:
-  # 網頁端專用：原生 2.5K (2560x1440) H.265 零 CPU 消耗直通 + AAC 音訊
-  c400_hd:
-    - rtsp://<RTSP_USER>:<RTSP_PASSWORD>@192.168.31.104:554/live/ch00_0
-    - ffmpeg:c400_hd#audio=aac
+  # 客廳小米 C400：原生 2.5K (2560x1440) H.265 零 CPU 直通 (電腦 / 新 iPhone MSE 主力)
+  c400_hd: "xiaomi://<XIAOMI_UID>:sg@192.168.31.104?did=<C400_DID>&model=chuangmi.camera.039c04&subtype=3"
 
-  # Apple HomeKit 專用：僅在 iPhone / HomePod 請求時按需啟動 H.264 轉碼 (不常駐 preload)
+  # 客廳小米 C400 低畫質子碼流 (subtype=1)：給舊 iPad Air 1 / iOS 12 省電轉 MJPEG (~14% CPU)
+  c400_sd: "xiaomi://<XIAOMI_UID>:sg@192.168.31.104?did=<C400_DID>&model=chuangmi.camera.039c04&subtype=1"
+  c400_sd_mjpeg: "ffmpeg:c400_sd#video=mjpeg"
+
+  # Apple HomeKit 專用：僅在 iPhone / HomePod 請求時按需啟動 H.264 轉碼
   c400:
-    - ffmpeg:rtsp://<RTSP_USER>:<RTSP_PASSWORD>@192.168.31.104:554/live/ch00_0#video=h264#audio=aac#width=1280#height=720#raw=-preset ultrafast -tune zerolatency
+    - "xiaomi://<XIAOMI_UID>:sg@192.168.31.104?did=<C400_DID>&model=chuangmi.camera.039c04&subtype=3"
+    - "ffmpeg:c400#video=h264"
 
-  # 書房 Lollipop 嬰兒攝影機 (樺)：原生 720p H.264 (High Profile) + AAC (8000Hz) 區網 RTSP 零 CPU 直通
-  # 註：Lollipop 原廠韌體於 RTP payload 開頭塞入 00 00 00 01 起始碼 (產生 type=0 空 NAL)，
-  # 透過 -c:v copy -bsf:v filter_units=remove_types=0 進行零轉碼封包重整，即可完美支援 MSE 與快照擷取
-  lollipop: "exec:ffmpeg -hide_banner -v error -rtsp_transport tcp -i rtsp://192.168.31.102:554/live/<MD5_OF_CAM_SETTING_OBJECT_ID>/ch00_0 -c:v copy -bsf:v filter_units=remove_types=0 -c:a copy -rtsp_transport tcp -f rtsp {output}"
+  # 書房 Lollipop 嬰兒攝影機 (樺)：720p H.264 零 CPU 封包修復直通 + 5 秒斷線自動重連
+  lollipop: "exec:ffmpeg -hide_banner -v error -timeout 5000000 -rtsp_transport tcp -i rtsp://192.168.31.102:554/live/<MD5_OF_CAM_SETTING_OBJECT_ID>/ch00_0 -c:v copy -bsf:v filter_units=remove_types=0 -c:a copy -f mpegts -"
+  lollipop_mjpeg: "ffmpeg:lollipop#video=mjpeg#width=960"
 
-# 預熱原生直通流 (0% CPU 負載)，確保點擊攝影機彈窗時毫秒級出圖不閃黑
+  # 客廳 Sony 55X85K 電視 (由 scripts/tv_stream_bridge.py 按需提供，沒看時 0% CPU)
+  # sony_tv: 720p H.264 零轉碼直通 (電腦 / 新 iPhone MSE)
+  # sony_tv_mjpeg: 540p 6fps 省電 MJPEG (舊 iPad Air 1 / iOS 12)
+  sony_tv: "http://127.0.0.1:18557/stream.ts"
+  sony_tv_mjpeg: "http://127.0.0.1:18557/stream.mjpeg"
+
+log:
+  level: info
+
+# 僅預熱 0% CPU 直通流
 preload:
   c400_hd: ""
   lollipop: ""

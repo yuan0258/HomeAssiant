@@ -1,0 +1,247 @@
+- id: kids_bedtime_tv_reminder
+  alias: "小孩睡覺提醒 - 電視彈窗、降音量與關機"
+  description: "每天 21:55 電視彈出提醒並降低音量，22:00 關閉電視"
+  trigger:
+    - platform: time
+      at: "21:55:00"
+  condition:
+    - condition: state
+      entity_id: media_player.sony_km_55x85k
+      state: "on"
+  action:
+    - variables:
+        ts: "{{ now().strftime('%Y%m%d_%H%M%S') }}"
+    - service: camera.snapshot
+      continue_on_error: true
+      target:
+        entity_id: camera.chuangmi_039c04_c643_camera_control
+      data:
+        filename: "/config/www/tv_snapshots/remind_{{ ts }}.jpg"
+    - service: rest_command.tv_bedtime_popup
+      continue_on_error: true
+      data:
+        ts: "{{ ts }}"
+    - service: remote.send_command
+      continue_on_error: true
+      target:
+        entity_id: remote.sony_km_55x85k
+      data:
+        command: VOLUME_DOWN
+        num_repeats: 20
+        delay_secs: 0.3
+    - delay: "00:05:00"
+    - if:
+        - condition: state
+          entity_id: media_player.sony_km_55x85k
+          state: "on"
+      then:
+        - service: media_player.turn_off
+          target:
+            entity_id: media_player.sony_km_55x85k
+  mode: single
+
+- id: tv_after_bedtime_snapshot
+  alias: "夜間看電視監測 - 攝影機截圖"
+  description: "22:00-06:00 電視開著時，用客廳 C400 攝影機截圖，並發出通知（每 10 分鐘一次）"
+  trigger:
+    - platform: state
+      entity_id: media_player.sony_km_55x85k
+      to: "on"
+      for: "00:00:10"
+    - platform: time_pattern
+      minutes: "/10"
+  condition:
+    - condition: state
+      entity_id: media_player.sony_km_55x85k
+      state: "on"
+    - condition: or
+      conditions:
+        - condition: time
+          after: "22:00:00"
+        - condition: time
+          before: "06:00:00"
+  action:
+    - variables:
+        snap_file: "/config/www/tv_snapshots/tv_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
+        snap_url: "/local/tv_snapshots/tv_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
+    - service: camera.snapshot
+      target:
+        entity_id: camera.chuangmi_039c04_c643_camera_control
+      data:
+        filename: "{{ snap_file }}"
+    - service: persistent_notification.create
+      data:
+        title: "10 點後仍有人在看電視"
+        message: "{{ now().strftime('%H:%M') }} 電視仍開著。截圖：[查看]({{ snap_url }})"
+        notification_id: "tv_after_bedtime"
+  mode: single
+
+- id: weekday_morning_tv_off
+  alias: "平日早晨提醒 - 電視彈窗與關機"
+  description: "上學日模式開啟時，週一至週五 07:00 電視彈出提醒，07:01 關閉電視"
+  trigger:
+    - platform: time
+      at: "07:00:00"
+  condition:
+    - condition: time
+      weekday: [mon, tue, wed, thu, fri]
+    - condition: state
+      entity_id: input_boolean.school_mode
+      state: "on"
+    - condition: state
+      entity_id: media_player.sony_km_55x85k
+      state: "on"
+  action:
+    - variables:
+        ts: "{{ now().strftime('%Y%m%d_%H%M%S') }}"
+    - service: camera.snapshot
+      continue_on_error: true
+      target:
+        entity_id: camera.chuangmi_039c04_c643_camera_control
+      data:
+        filename: "/config/www/tv_snapshots/remind_{{ ts }}.jpg"
+    - service: rest_command.tv_morning_popup
+      continue_on_error: true
+      data:
+        ts: "{{ ts }}"
+    - delay: "00:01:00"
+    - if:
+        - condition: state
+          entity_id: media_player.sony_km_55x85k
+          state: "on"
+      then:
+        - service: media_player.turn_off
+          target:
+            entity_id: media_player.sony_km_55x85k
+  mode: single
+
+- id: tv_night_lockout
+  alias: "夜間電視鎖定 - 重新開機自動關閉"
+  description: "22:00-06:00（上學日模式開啟時，週一至週五另加 07:00-07:30）電視被重新開機時，除非家長解鎖，否則截圖後自動關閉"
+  trigger:
+    - platform: state
+      entity_id: media_player.sony_km_55x85k
+      to: "on"
+  condition:
+    - condition: state
+      entity_id: input_boolean.tv_parent_unlock
+      state: "off"
+    - condition: or
+      conditions:
+        - condition: time
+          after: "22:00:00"
+        - condition: time
+          before: "06:00:00"
+        - condition: and
+          conditions:
+            - condition: time
+              after: "07:00:00"
+              before: "07:30:00"
+              weekday: [mon, tue, wed, thu, fri]
+            - condition: state
+              entity_id: input_boolean.school_mode
+              state: "on"
+  action:
+    - variables:
+        ts: "{{ now().strftime('%Y%m%d_%H%M%S') }}"
+    - service: camera.snapshot
+      continue_on_error: true
+      target:
+        entity_id: camera.chuangmi_039c04_c643_camera_control
+      data:
+        filename: "/config/www/tv_snapshots/lockout_{{ ts }}_1.jpg"
+    - service: persistent_notification.create
+      data:
+        title: "夜間有人開啟電視"
+        message: >-
+          {{ now().strftime('%H:%M:%S') }} 電視在睡覺時段被開啟。
+          截圖：[第 1 張](/local/tv_snapshots/lockout_{{ ts }}_1.jpg)、
+          [第 2 張](/local/tv_snapshots/lockout_{{ ts }}_2.jpg)、
+          [第 3 張](/local/tv_snapshots/lockout_{{ ts }}_3.jpg)
+        notification_id: "tv_night_lockout"
+    - service: rest_command.tv_locked_popup
+      continue_on_error: true
+      data:
+        ts: "{{ ts }}"
+    - delay: "00:00:04"
+    - service: camera.snapshot
+      continue_on_error: true
+      target:
+        entity_id: camera.chuangmi_039c04_c643_camera_control
+      data:
+        filename: "/config/www/tv_snapshots/lockout_{{ ts }}_2.jpg"
+    - delay: "00:00:04"
+    - service: camera.snapshot
+      continue_on_error: true
+      target:
+        entity_id: camera.chuangmi_039c04_c643_camera_control
+      data:
+        filename: "/config/www/tv_snapshots/lockout_{{ ts }}_3.jpg"
+    - delay: "00:00:04"
+    - if:
+        - condition: state
+          entity_id: media_player.sony_km_55x85k
+          state: "on"
+      then:
+        - service: media_player.turn_off
+          target:
+            entity_id: media_player.sony_km_55x85k
+  mode: single
+
+- id: tv_parent_unlock_auto_off
+  alias: "家長解鎖 60 分鐘後自動恢復鎖定"
+  trigger:
+    - platform: state
+      entity_id: input_boolean.tv_parent_unlock
+      to: "on"
+      for: "01:00:00"
+  action:
+    - service: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.tv_parent_unlock
+  mode: single
+
+- id: tv_relock_nightly
+  alias: "每晚 21:50 自動重新鎖定電視"
+  description: "避免家長解鎖後忘記關閉，每天 21:50 強制把解鎖開關關掉"
+  trigger:
+    - platform: time
+      at: "21:50:00"
+  action:
+    - service: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.tv_parent_unlock
+  mode: single
+
+- id: living_room_noise_tv_alert
+  alias: "客廳音量過大自動彈窗提醒 (平日 18:00-22:00)"
+  description: "平日晚上 18:00-22:00 偵測客廳音量連續 4 秒超過門檻時，推送彈窗到客廳 Sony 電視提示小聲一點（冷卻 60 秒）"
+  trigger:
+    - platform: template
+      value_template: >-
+        {% set db = states('sensor.ke_ting_ji_shi_yin_liang') | float(-1) %}
+        {% set th = states('input_number.living_room_noise_threshold') | float(72) %}
+        {{ db >= th }}
+      for: "00:00:04"
+  condition:
+    - condition: state
+      entity_id: input_boolean.living_room_noise_alert
+      state: "on"
+    - condition: time
+      after: "18:00:00"
+      before: "22:00:00"
+      weekday:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+  action:
+    - service: rest_command.tv_custom_popup
+      data:
+        title: "🤫 客廳聲音太大聲囉！"
+        message: "目前客廳音量約 {{ states('sensor.ke_ting_ji_shi_yin_liang') }} dB（門檻 {{ states('input_number.living_room_noise_threshold') | int }} dB），請大家小聲一點喔～"
+        duration: 15
+        bg_color: "#CCEF6C00"
+    - delay: "00:01:00"
+  mode: single

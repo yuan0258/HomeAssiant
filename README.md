@@ -106,3 +106,31 @@
 ```bash
 cp -r .agents/skills/home-assistant-smart-home ~/.gemini/config/skills/
 ```
+
+
+---
+
+## ✨ 近期新增功能與整合
+
+### 1. 舊裝置相容中控面板 ([`config/www/ipad-panel.html`](./config/www/ipad-panel.html))
+- 專為 **iPad Air 1 / iPhone 6 Plus（iOS 12.5.7 Safari）** 以純 ES5 語法打造，同時支援電腦與新 iPhone 自動響應式排版。
+- **依裝置自動分流串流**：
+  - 電腦 / 新 iPhone（支援 MSE）：客廳 C400、書房寶寶樺、客廳 Sony 電視自動走 **MSE 零轉碼直通（0%～2% Pi 4 CPU）**。
+  - 舊 iPad Air 1 / iOS 12：自動降級走省電 **MJPEG**（C400 改抓 `subtype=1` 子碼流，CPU 由 186% 降至 **14%**）或 **1 秒雙緩衝快照**。
+  - 內建 `visibilitychange` 偵測，鎖螢幕或切背景自動斷流省電。
+- 整合全屋溫濕度、Pi 4 / Sony 電視 CPU 與記憶體狀態、床頭燈 2 亮度滑桿、掃地機器人、客廳電視訊息推送、以及客廳音量提醒開關與門檻滑桿。
+
+### 2. 客廳 Sony 55X85K 即時串流與系統監控 ([`scripts/tv_stream_bridge.py`](./scripts/tv_stream_bridge.py))
+- 透過 ADB 按需串流（沒人看時 0% 負載，自動清理電視端 `screenrecord`）：
+  - `/stream.ts`：**720p H.264 零轉碼直通（`-c:v copy`）**，供 `go2rtc` (`sony_tv`) 走 MSE。
+  - `/stream.mjpeg`：**540p 6fps 省電 MJPEG**，供舊 iPad Air 1 (`sony_tv_mjpeg`) 使用。
+- `/tv-stats.json` 即時回報 Sony 55X85K 的 **CPU、記憶體、內部儲存空間、連續開機時間、目前前景 App**，並已接入 Home Assistant 5 個 REST 感測器與全屋平面圖 Sony 電視彈窗（`c400-go2rtc.js?v=56`）。
+- 支援自訂訊息推送彈窗（`rest_command.tv_custom_popup`）。
+
+### 3. 客廳音量偵測與自動電視彈窗提醒 ([`scripts/living_room_noise.py`](./scripts/living_room_noise.py))
+- 僅於 **平日（週一～週五）18:00～22:00** 自動啟動，只拉取 C400 純音軌（`-vn`，約 4% CPU），非時段自動停止（0% CPU）。
+- 3 秒移動平均 + 連續超過門檻（`input_number.living_room_noise_threshold`，預設 72 dB）4 秒才觸發客廳電視彈窗提示小聲一點，並附 60 秒冷卻防連環彈窗（[`config/automations.yaml`](./config/automations.yaml)）。
+
+### 4. go2rtc 管理首頁與穩定度優化 ([`go2rtc/www/index.html`](./go2rtc/www/index.html) / [`go2rtc/go2rtc.yaml.example`](./go2rtc/go2rtc.yaml.example))
+- `http://192.168.31.212:1984/` 首頁新增「畫質 / 編碼 / 用途」彩色標註。
+- 書房 Lollipop 攝影機加入 `-timeout 5000000`（5 秒 RTSP 逾時自動重連），解決斷電復電後串流卡死問題。

@@ -1,21 +1,123 @@
 # Loads default set of integrations. Do not remove.
 default_config:
 
+# Silence harmless Chromecast reconnect noise when Sony TV enters Doze sleep
+logger:
+  default: warning
+  logs:
+    pychromecast.socket_client: critical
+
+# Optimize SQLite recorder to protect SSD and cap DB size
+recorder:
+  purge_keep_days: 14
+  commit_interval: 30
+
 go2rtc:
   url: http://127.0.0.1:1984
 
 frontend:
   themes: !include_dir_merge_named themes
   extra_module_url:
-    - /local/c400-go2rtc.js?v=21
+    - /local/c400-go2rtc.js?v=56
 
 automation: !include automations.yaml
 script: !include scripts.yaml
+lovelace:
+  dashboards:
+    tv-lock:
+      mode: yaml
+      title: 電視鎖
+      icon: mdi:television-off
+      show_in_sidebar: true
+      filename: tv_lock.yaml
+input_text:
+  tv_unlock_pin:
+    name: "解鎖 PIN 碼"
+    mode: password
+    max: 20
+    icon: mdi:form-textbox-password
+input_boolean:
+  tv_parent_unlock:
+    name: "家長解鎖電視（夜間）"
+    icon: mdi:lock-open-variant
+    initial: false
+  school_mode:
+    name: "上學日模式"
+    icon: mdi:school
+  living_room_noise_alert:
+    name: "客廳音量過大自動提醒"
+    icon: mdi:volume-high
+    initial: true
+
+input_number:
+  living_room_noise_threshold:
+    name: "客廳音量提醒門檻"
+    min: 50
+    max: 95
+    step: 1
+    initial: 72
+    unit_of_measurement: "dB"
+    icon: mdi:gauge
+
+rest_command:
+  tv_locked_popup:
+    url: "http://192.168.31.15:7979/notify"
+    method: post
+    content_type: "application/json; charset=utf-8"
+    timeout: 10
+    payload: >-
+      {"duration": 12, "position": 0,
+       "title": "現在是睡覺時間，電視已鎖定",
+       "titleColor": "#FFFFFF", "titleSize": 34,
+       "message": "我們看到你了！電視即將關閉，請回房間睡覺",
+       "messageColor": "#FFFFFF", "messageSize": 26,
+       "backgroundColor": "#E6B71C1C",
+       "media": {"image": {"uri": "http://192.168.31.212:8123/local/tv_snapshots/lockout_{{ ts }}_1.jpg", "width": 640}}}
+  tv_morning_popup:
+    url: "http://192.168.31.15:7979/notify"
+    method: post
+    content_type: "application/json; charset=utf-8"
+    timeout: 10
+    payload: >-
+      {"duration": 30, "position": 0, "title": "寶貝，早安！該準備上學了",
+       "titleColor": "#FFFFFF", "titleSize": 32,
+       "message": "電視 1 分鐘後會自動關閉，請準備刷牙、吃早餐、出門囉",
+       "messageColor": "#FFFFFF", "messageSize": 24,
+       "backgroundColor": "#CCEF6C00",
+       "media": {"image": {"uri": "http://192.168.31.212:8123/local/tv_snapshots/remind_{{ ts }}.jpg", "width": 640}}}
+  tv_bedtime_popup:
+    url: "http://192.168.31.15:7979/notify"
+    method: post
+    content_type: "application/json; charset=utf-8"
+    timeout: 10
+    payload: >-
+      {"duration": 30, "position": 0, "title": "寶貝，該睡覺了！",
+       "titleColor": "#FFFFFF", "titleSize": 32,
+       "message": "電視 5 分鐘後（晚上 10 點）會自動關閉，請準備刷牙、關燈睡覺囉",
+       "messageColor": "#FFFFFF", "messageSize": 24,
+       "backgroundColor": "#CC1565C0",
+       "media": {"image": {"uri": "http://192.168.31.212:8123/local/tv_snapshots/remind_{{ ts }}.jpg", "width": 640}}}
+  tv_custom_popup:
+    url: "http://192.168.31.15:7979/notify"
+    method: post
+    content_type: "application/json; charset=utf-8"
+    timeout: 10
+    payload: >-
+      {"duration": {{ duration | default(15) | int }}, "position": 0,
+       "title": {{ (title | default('家庭通知')) | tojson }},
+       "titleColor": "#FFFFFF", "titleSize": 32,
+       "message": {{ (message | default('')) | tojson }},
+       "messageColor": "#FFFFFF", "messageSize": 26,
+       "backgroundColor": {{ (bg_color | default('#CC1565C0')) | tojson }}}
 scene: !include scenes.yaml
 
 # Device Customization Patches
 homeassistant:
   customize:
+    sensor.master_bedroom_wifi_activity:
+      friendly_name: "主臥 Wi-Fi 活動監測"
+    binary_sensor.master_bedroom_sleeping:
+      friendly_name: "主臥就寢偵測"
     vacuum.rockrobo_v1_6536_robot_cleaner:
       conn_mode: cloud
     camera.chuangmi_039c04_c643_camera_control:
@@ -61,26 +163,6 @@ homekit:
         - sensor.miaomiaoce_o2_f576_relative_humidity
         - media_player.monitor_samsung_m7_32
 
-  - name: "C400 Camera"
-    port: 21064
-    mode: accessory
-    filter:
-      include_entities:
-        - camera.chuangmi_039c04_c643_camera_control
-    entity_config:
-      camera.chuangmi_039c04_c643_camera_control:
-        stream_source: "-rtsp_transport tcp -i rtsp://127.0.0.1:8554/c400 -preset superfast"
-        stream_count: 2
-        video_codec: libx264
-        video_profile_names:
-          - "baseline"
-          - "main"
-          - "high"
-        support_audio: true
-        max_fps: 20
-        max_width: 864
-        max_height: 480
-
   # 書房 Lollipop 嬰兒攝影機 (樺)：go2rtc 已輸出標準 H.264 High Profile 720p，
   # HomeKit 視訊直接 copy (0% CPU 轉碼)，僅 8kHz AAC 音訊轉 Opus (極低負載)
   - name: "Lollipop Baby Camera"
@@ -99,3 +181,151 @@ homekit:
         max_fps: 30
         max_width: 1280
         max_height: 720
+
+# 主臥室 Wi-Fi 流量活動與就寢偵測 (基於 TP-Link_609C 每 30 秒流量增量)
+template:
+  - trigger:
+      - platform: time_pattern
+        minutes: "/1"
+      - platform: homeassistant
+        event: start
+    sensor:
+      - name: "Master Bedroom WiFi Activity"
+        unique_id: master_bedroom_wifi_activity
+        unit_of_measurement: "KB/min"
+        icon: mdi:bed-clock
+        state: >
+          {% set devs = [
+            'device_tracker.samsung',
+            'device_tracker.ipad',
+            'device_tracker.iphone_2',
+            'device_tracker.iphone_3'
+          ] %}
+          {% set ns = namespace(curr=0) %}
+          {% for d in devs %}
+            {% if is_state(d, 'home') %}
+              {% set ns.curr = ns.curr + (state_attr(d, 'traffic_usage') | int(0)) %}
+            {% endif %}
+          {% endfor %}
+          {% set prev = this.attributes.get('total_bytes', ns.curr) | int(ns.curr) %}
+          {% set delta_kb = ((ns.curr - prev) / 1024) | round(1) if ns.curr >= prev else 0 %}
+          {{ delta_kb }}
+        attributes:
+          total_bytes: >
+            {% set devs = [
+              'device_tracker.samsung',
+              'device_tracker.ipad',
+              'device_tracker.iphone_2',
+              'device_tracker.iphone_3'
+            ] %}
+            {% set ns = namespace(curr=0) %}
+            {% for d in devs %}
+              {% if is_state(d, 'home') %}
+                {% set ns.curr = ns.curr + (state_attr(d, 'traffic_usage') | int(0)) %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.curr }}
+          last_active_ts: >
+            {% set devs = [
+              'device_tracker.samsung',
+              'device_tracker.ipad',
+              'device_tracker.iphone_2',
+              'device_tracker.iphone_3'
+            ] %}
+            {% set ns = namespace(curr=0, speed=0) %}
+            {% for d in devs %}
+              {% if is_state(d, 'home') %}
+                {% set ns.curr = ns.curr + (state_attr(d, 'traffic_usage') | int(0)) %}
+                {% set ns.speed = ns.speed + (state_attr(d, 'down_speed') | int(0)) + (state_attr(d, 'up_speed') | int(0)) %}
+              {% endif %}
+            {% endfor %}
+            {% set prev = this.attributes.get('total_bytes', ns.curr) | int(ns.curr) %}
+            {% set delta_kb = (ns.curr - prev) / 1024 if ns.curr >= prev else 0 %}
+            {% set prev_ts = this.attributes.get('last_active_ts', now().timestamp()) | float(now().timestamp()) %}
+            {% if delta_kb >= 150 or ns.speed >= 5000 %}
+              {{ now().timestamp() | int }}
+            {% else %}
+              {{ prev_ts | int }}
+            {% endif %}
+          idle_minutes: >
+            {% set prev_ts = this.attributes.get('last_active_ts', now().timestamp()) | float(now().timestamp()) %}
+            {{ [0, ((now().timestamp() - prev_ts) / 60) | int] | max }}
+
+  - binary_sensor:
+      - name: "Master Bedroom Sleeping"
+        unique_id: master_bedroom_sleeping
+        icon: >
+          {% if is_state('binary_sensor.master_bedroom_sleeping', 'on') %}
+            mdi:sleep
+          {% else %}
+            mdi:eye-outline
+          {% endif %}
+        state: >
+          {% set idle = state_attr('sensor.master_bedroom_wifi_activity', 'idle_minutes') | int(0) %}
+          {% set hr = now().hour %}
+          {% set is_night = (hr >= 22 or hr < 7) %}
+          {{ (is_night and idle >= 15) or (idle >= 30) }}
+        attributes:
+          idle_minutes: "{{ state_attr('sensor.master_bedroom_wifi_activity', 'idle_minutes') | int(0) }}"
+          delta_kb_per_min: "{{ states('sensor.master_bedroom_wifi_activity') | float(0) }}"
+
+# Sony 55X85K 電視系統監控 (透過 Pi 4 tv-stream-bridge ADB 即時狀態)
+rest:
+  - resource: http://127.0.0.1:18557/tv-stats.json
+    scan_interval: 30
+    timeout: 8
+    sensor:
+      - name: "Sony 電視 CPU 使用率"
+        unique_id: sony_tv_cpu
+        value_template: "{{ value_json.cpu_pct if value_json.online else 'unavailable' }}"
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:cpu-64-bit
+      - name: "Sony 電視記憶體使用率"
+        unique_id: sony_tv_memory
+        value_template: "{{ value_json.mem_pct if value_json.online else 'unavailable' }}"
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:memory
+        json_attributes:
+          - mem_used_mb
+          - mem_avail_mb
+          - mem_total_mb
+      - name: "Sony 電視儲存空間使用率"
+        unique_id: sony_tv_storage
+        value_template: "{{ value_json.storage_pct if value_json.online else 'unavailable' }}"
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:harddisk
+        json_attributes:
+          - storage_used
+          - storage_avail
+          - storage_total
+      - name: "Sony 電視連續開機時間"
+        unique_id: sony_tv_uptime
+        value_template: "{{ value_json.uptime_text if value_json.online else '待機 / 離線' }}"
+        icon: mdi:clock-outline
+        json_attributes:
+          - uptime_hours
+      - name: "Sony 電視目前應用程式"
+        unique_id: sony_tv_app
+        value_template: "{{ value_json.app if value_json.online else '待機 / 離線' }}"
+        icon: mdi:television-play
+        json_attributes:
+          - app_package
+
+  - resource: http://127.0.0.1:18558/noise.json
+    scan_interval: 3
+    timeout: 4
+    sensor:
+      - name: "客廳即時音量"
+        unique_id: living_room_noise_db
+        value_template: "{{ value_json.db if value_json.active and value_json.db is not none else 'unavailable' }}"
+        unit_of_measurement: "dB"
+        state_class: measurement
+        icon: mdi:volume-high
+        json_attributes:
+          - active
+          - db_1s
+          - dbfs
+          - status
